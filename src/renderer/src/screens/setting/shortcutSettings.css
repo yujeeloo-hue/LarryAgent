@@ -1,0 +1,114 @@
+[data-card="shortcuts"] > .setting-card-body {
+  padding-block: 3px;
+}
+
+.setting-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding-block: 5px;
+}
+
+.setting-shortcut-row + .setting-shortcut-row {
+  border-top: 1px solid var(--border);
+}
+
+.shortcut-platform-hint {
+  padding-inline-end: 6px;
+}
+
+.shortcut-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 63px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.shortcut-caps {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shortcut-cap {
+  display: inline-grid;
+  place-items: center;
+  white-space: nowrap;
+  min-width: 23px;
+  height: 22px;
+  padding: 0 5px 1px;
+  border-radius: 5px;
+  background: var(--nav-active-bg);
+  box-shadow: 0 1px 2px rgba(var(--shade-rgb), 0.28);
+  color: var(--nav-active-fg);
+  font: 600 11px / 1 var(--font-mono), "Segoe UI Symbol", monospace;
+}
+
+:root[data-theme="light"] .shortcut-cap {
+  background: color-mix(in srgb, var(--nav-active-bg) 96%, var(--nav-active-fg));
+  box-shadow: 0 1px 2px rgba(18, 52, 86, 0.08);
+}
+
+.shortcut-dialog {
+  width: min(380px, calc(100% - 32px));
+  gap: 10px;
+  color: var(--fg);
+}
+
+.shortcut-dialog:not([open]) {
+  display: none;
+}
+
+.shortcut-dialog::backdrop {
+  background: var(--scrim);
+}
+
+.shortcut-dialog-binding,
+.shortcut-capture-help {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.shortcut-capture-help.is-error {
+  color: var(--danger-text, var(--button-danger-fg));
+}
+
+.shortcut-capture {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(var(--tint-rgb), 0.05);
+  color: var(--fg-muted);
+}
+
+.shortcut-capture:focus {
+  outline: none;
+  color: var(--fg);
+}
+
+.shortcut-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.shortcut-dialog-actions > .setting-btn-ghost {
+  margin-inline-end: auto;
+}
+
+.shortcut-dialog-actions > [hidden] {
+  display: none;
+}

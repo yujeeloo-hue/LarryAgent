@@ -1,0 +1,111 @@
+.manage-navigation-layout {
+  display: grid;
+  grid-template-columns: clamp(188px, 18vw, 232px) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.manage-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 12px 10px 16px;
+  background: var(--bg-sidebar);
+  border-inline-end: 1px solid var(--border);
+}
+
+.manage-nav-rows { --manage-nav-icon-size: 17px; display: grid; gap: 2px; }
+.manage-nav-rows .side-item {
+  position: relative;
+  min-height: var(--nav-item-height);
+  padding: var(--nav-item-padding-block) var(--nav-item-padding-inline);
+  border-radius: var(--nav-item-radius);
+  line-height: var(--nav-item-line-height);
+  text-decoration: none;
+}
+.manage-nav-rows .side-item > :is(.workspace-artwork, .relay-card-symbol) {
+  width: var(--manage-nav-icon-size);
+  height: var(--manage-nav-icon-size);
+}
+.manage-nav-rows .workspace-artwork { filter: saturate(1.5); }
+.manage-nav-rows .relay-card-symbol { color: var(--gold-fill); }
+.manage-nav-rows .side-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.manage-nav-chevron { display: none; }
+.manage-navigation .manage-footer { margin-top: auto; }
+.manage-navigation-layout > .manage-body { min-width: 0; overscroll-behavior-y: contain; }
+.manage-navigation-layout > .manage-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.manage-navigation-layout .card-scroll { overflow-x: auto; }
+.manage-card-title:focus { outline: none; }
+.manage-card-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* List sections (Remote Prompts, Audit Log) match the panel height and scroll inside the card,
+   so the page never shows a second, nested scrollbar or a list cut off in the middle of the screen. */
+#manageView .manage-body[data-list-fill] { overflow: hidden; }
+#manageView .manage-body[data-list-fill] > .card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#manageView .manage-body[data-list-fill] > .card > .card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#manageView .manage-body[data-list-fill] .card-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+  .manage-navigation-layout { display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  .manage-navigation-layout.is-transitioning > :is(.manage-navigation, .manage-body) {
+    position: absolute; inset: 0; background: var(--bg);
+  }
+  .manage-navigation-layout.is-transitioning > .ob-thumb { visibility: hidden; }
+  .manage-navigation-layout > .manage-page-front { z-index: 1; }
+  .manage-navigation-layout.is-swiping > .manage-page-front {
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.14);
+    will-change: transform;
+  }
+  .manage-navigation { flex: 1; padding: 8px 12px calc(16px + var(--safe-area-bottom)); border: 0; background: transparent; }
+  .manage-navigation .side-label { padding: 8px 8px 6px; }
+  .manage-nav-rows {
+    --manage-nav-icon-size: 18px;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-main);
+  }
+  .manage-nav-rows .side-item {
+    min-height: 48px;
+    padding: 0 12px;
+    gap: 12px;
+    border-radius: 0;
+    font-size: var(--mobile-name-font);
+    line-height: var(--nav-item-line-height);
+  }
+  .manage-nav-rows .side-item + .side-item { border-top: 1px solid var(--hairline); }
+  .manage-nav-rows .side-item:active { background: var(--hover); }
+  .manage-nav-rows .side-item[aria-current="page"]:active { background: var(--active); }
+  .manage-nav-chevron { display: inline-flex; color: var(--fg-dim); }
+  .manage-navigation .manage-footer { padding: 8px 0 0; }
+
+  /* The phone page head already names the section, so the card keeps only its detail line and actions. */
+  :root .manage-body > .card > .card-head .t { display: none; }
+  :root .manage-body > .card > .card-head:not(:has(.d)):not(:has(.card-actions)) { display: none; }
+}
+
+@media (max-width: 360px) {
+  #manageView .card-head { padding-inline: 10px; gap: 8px; }
+  :root #manageView .card-actions .ghost-btn { padding-inline: 8px; }
+}

@@ -1,0 +1,121 @@
+/* Shared proximity dot-matrix drag affordance for draggable floating title bars. */
+.draggable-title {
+  --drag-dot-gap: 6px;
+  --drag-dot-r: 0.95px;
+  --drag-rx: 58px;
+  --drag-ry: 30px;
+  --drag-dot-alpha: 0.34;
+  --drag-dot-alpha-active: 0.52;
+  --drag-safe-left: 8px;
+  --drag-safe-right: calc(100% - 8px);
+  --drag-x: -999px;
+  --drag-y: 50%;
+
+  position: relative;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+:root[data-theme="light"] .draggable-title {
+  --drag-dot-alpha: 0.35;
+  --drag-dot-alpha-active: 0.52;
+}
+
+.draggable-title::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-image: radial-gradient(
+    circle,
+    rgba(var(--tint-rgb), var(--drag-dot-alpha)) var(--drag-dot-r),
+    transparent calc(var(--drag-dot-r) + 0.35px)
+  );
+  background-size: var(--drag-dot-gap) var(--drag-dot-gap);
+  background-position: center center;
+  -webkit-mask-image:
+    radial-gradient(
+      ellipse var(--drag-rx) var(--drag-ry) at var(--drag-x) var(--drag-y),
+      #000 0%,
+      rgba(0, 0, 0, 0.56) 32%,
+      rgba(0, 0, 0, 0.12) 62%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 3px,
+      #000 10px,
+      #000 calc(100% - 10px),
+      transparent calc(100% - 3px)
+    ),
+    linear-gradient(
+      to right,
+      transparent var(--drag-safe-left),
+      #000 calc(var(--drag-safe-left) + 16px),
+      #000 calc(var(--drag-safe-right) - 16px),
+      transparent var(--drag-safe-right)
+    );
+  -webkit-mask-composite: source-in, source-in;
+  mask-image:
+    radial-gradient(
+      ellipse var(--drag-rx) var(--drag-ry) at var(--drag-x) var(--drag-y),
+      #000 0%,
+      rgba(0, 0, 0, 0.56) 32%,
+      rgba(0, 0, 0, 0.12) 62%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 3px,
+      #000 10px,
+      #000 calc(100% - 10px),
+      transparent calc(100% - 3px)
+    ),
+    linear-gradient(
+      to right,
+      transparent var(--drag-safe-left),
+      #000 calc(var(--drag-safe-left) + 16px),
+      #000 calc(var(--drag-safe-right) - 16px),
+      transparent var(--drag-safe-right)
+    );
+  mask-composite: intersect, intersect;
+  transition: opacity 260ms ease-out;
+}
+
+.draggable-title > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .draggable-title[data-drag-hot="true"]::before {
+    opacity: 1;
+    transition: opacity 140ms ease-out;
+  }
+}
+
+.draggable-title.is-dragging {
+  cursor: grabbing;
+}
+
+.draggable-title.is-dragging::before {
+  opacity: 1;
+  background-image: radial-gradient(
+    circle,
+    rgba(var(--tint-rgb), var(--drag-dot-alpha-active)) var(--drag-dot-r),
+    transparent calc(var(--drag-dot-r) + 0.35px)
+  );
+  transition: opacity 90ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draggable-title::before {
+    transition: none;
+  }
+}

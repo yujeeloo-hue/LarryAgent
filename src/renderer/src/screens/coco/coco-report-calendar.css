@@ -1,0 +1,495 @@
+.coco-report-calendar {
+  --coco-cal-stroke: var(--border);
+  --coco-cal-stroke-soft: var(--border);
+  --coco-cal-stroke-hover: rgba(var(--tint-rgb), 0.2);
+  --coco-cal-surface: rgba(var(--tint-rgb), 0.025);
+  --coco-cal-ctrl-bg: rgba(var(--tint-rgb), 0.04);
+  --coco-cal-weekend-fg: #eb983b;
+  --coco-cal-report-dot: #ff6284;
+  container: report-calendar / inline-size;
+  min-width: 0;
+}
+:root[data-theme="light"] .coco-report-calendar {
+  --coco-cal-surface: #ffffff;
+  --coco-cal-ctrl-bg: #ffffff;
+  --coco-cal-weekend-fg: #c05621;
+  --coco-cal-report-dot: #e0357a;
+}
+
+.coco-calendar.coco-section {
+  margin: 0;
+  padding: 18px 20px 14px;
+  border: 1px solid var(--coco-cal-stroke);
+  border-radius: 10px;
+  background: var(--coco-cal-surface);
+}
+:root[data-theme="light"] .coco-calendar.coco-section,
+:root[data-theme="light"] .coco-calendar-records.coco-section {
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb, 18, 52, 86), 0.04);
+}
+
+.coco-calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+  padding: 0 2px;
+}
+.coco-calendar-month {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.coco-calendar-actions,
+.coco-calendar-nav {
+  display: inline-flex;
+  align-items: center;
+}
+.coco-calendar-actions {
+  gap: 8px;
+  flex: none;
+}
+.coco-calendar-actions > .coco-button {
+  appearance: none;
+  -webkit-appearance: none;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--coco-cal-stroke);
+  border-radius: 7px;
+  background-color: var(--coco-cal-ctrl-bg);
+  background-image: none;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 90ms ease;
+}
+.coco-calendar-actions > .coco-button:active {
+  background: var(--active);
+  transform: scale(0.97);
+}
+.coco-calendar-nav {
+  border: 1px solid var(--coco-cal-stroke);
+  border-radius: 7px;
+  background: var(--coco-cal-ctrl-bg);
+  overflow: hidden;
+}
+:root[data-theme="light"] .coco-calendar-actions > .coco-button,
+:root[data-theme="light"] .coco-calendar-nav {
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb, 18, 52, 86), 0.05);
+}
+.coco-calendar-nav .coco-button {
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.coco-calendar-nav .coco-button svg {
+  width: 14px;
+  height: 14px;
+}
+.coco-calendar-nav .coco-button + .coco-button {
+  border-inline-start: 1px solid var(--coco-cal-stroke-soft);
+}
+.coco-calendar-nav .coco-button:active {
+  background: var(--active);
+}
+@media (hover: hover) {
+  .coco-calendar-actions > .coco-button:hover {
+    background: var(--button-ghost-hover-bg);
+    border-color: var(--coco-cal-stroke-hover);
+  }
+  .coco-calendar-nav .coco-button:hover {
+    background: var(--button-ghost-hover-bg);
+    color: var(--fg);
+  }
+}
+
+.coco-calendar-table {
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 6px 5px;
+}
+.coco-calendar-table th {
+  padding: 0 0 8px;
+  text-align: center;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.coco-calendar-table th.is-weekend {
+  color: var(--coco-cal-weekend-fg);
+}
+.coco-calendar-table td {
+  padding: 0;
+}
+.coco-calendar-table td.coco-calendar-blank {
+  background: transparent;
+}
+.coco-calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 3px 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;
+}
+.coco-calendar-day.has-activity {
+  color: var(--fg);
+}
+@media (hover: hover) {
+  .coco-calendar-day:hover:not([aria-pressed="true"]) {
+    background: var(--row-hover, var(--hover));
+    color: var(--fg);
+  }
+}
+.coco-calendar-day:active {
+  background: var(--active);
+  transform: scale(0.96);
+}
+.coco-calendar-day[aria-pressed="true"] {
+  background: rgba(var(--accent-rgb), 0.11);
+  border-color: rgba(var(--accent-rgb), 0.34);
+  color: var(--accent);
+}
+.coco-workspace .coco-calendar-day:focus-visible {
+  z-index: 1;
+  outline-offset: 1px;
+}
+.coco-calendar-number {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 480;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.coco-calendar-day.has-activity .coco-calendar-number {
+  font-weight: 560;
+}
+.coco-calendar-day[aria-pressed="true"] .coco-calendar-number {
+  font-weight: 640;
+}
+.coco-calendar-markers {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 5px;
+}
+.coco-calendar-dot {
+  display: block;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  flex: none;
+}
+.coco-calendar-dot.is-report {
+  background: var(--coco-cal-report-dot);
+}
+.coco-calendar-dot.is-completed {
+  background: var(--success-text);
+}
+.coco-calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+  padding: 10px 2px 0;
+  border-top: 1px solid var(--coco-cal-stroke-soft);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.coco-calendar-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coco-calendar-details {
+  margin-top: 24px;
+}
+.coco-calendar-details-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+  padding: 0 2px;
+}
+.coco-calendar-date-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.coco-calendar-date-heading > span {
+  font-size: 12px;
+  font-weight: 430;
+}
+.coco-calendar-summary {
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.coco-calendar-records.coco-section {
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--coco-cal-stroke);
+  border-radius: 10px;
+  background: var(--coco-cal-surface);
+}
+.coco-calendar-record-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.coco-calendar-record-item {
+  position: relative;
+}
+.coco-calendar-record-item + .coco-calendar-record-item::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 1px;
+  background: var(--coco-cal-stroke-soft);
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+@media (hover: hover) {
+  .coco-calendar-record-item:hover::before,
+  .coco-calendar-record-item:hover + .coco-calendar-record-item::before {
+    opacity: 0;
+  }
+}
+.coco-calendar-record-item:has(.coco-calendar-report[open])::before,
+.coco-calendar-record-item:has(.coco-calendar-report[open]) + .coco-calendar-record-item::before {
+  opacity: 0;
+}
+.coco-calendar-record.coco-work-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: transparent;
+  list-style: none;
+}
+.coco-calendar-record.coco-work-row:hover {
+  background: transparent;
+}
+@media (hover: hover) {
+  .coco-calendar-record.coco-work-row:hover {
+    background: var(--row-hover, var(--hover));
+  }
+  .coco-calendar-record.coco-work-row:hover .coco-calendar-chevron {
+    color: var(--fg);
+    animation: coco-calendar-chevron-nudge 1.05s ease-in-out infinite;
+  }
+  .coco-calendar-report[open] > summary.coco-calendar-record:hover .coco-calendar-chevron {
+    animation: none;
+  }
+}
+@keyframes coco-calendar-chevron-nudge {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+.coco-calendar-record.coco-work-row:focus-visible {
+  background: var(--row-hover, var(--hover));
+}
+.coco-calendar-record.coco-work-row:active {
+  background: var(--active);
+}
+.coco-calendar-record::-webkit-details-marker {
+  display: none;
+}
+.coco-calendar-record.coco-work-row strong {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.coco-calendar-record-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.coco-calendar-record-time {
+  color: var(--fg-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.coco-calendar-chevron {
+  color: var(--fg-dim, var(--fg-muted));
+  transition: transform 150ms ease, color 120ms ease;
+}
+.coco-calendar-report[open] > summary .coco-calendar-chevron {
+  transform: rotate(90deg);
+  color: var(--fg-muted);
+}
+.coco-calendar-report-content {
+  padding: 4px 16px 16px 42px;
+}
+.coco-calendar-report .coco-report-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.72;
+}
+.coco-calendar-report .coco-report-body ul {
+  list-style-type: disc;
+}
+.coco-calendar-report-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--coco-cal-stroke-soft);
+}
+.coco-calendar-report-actions .coco-report-export {
+  height: 28px;
+  margin-left: -9px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 480;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.coco-calendar-report-actions .coco-report-export svg {
+  width: 13px;
+  height: 13px;
+}
+.coco-calendar-report-actions .coco-report-export:hover {
+  background: transparent;
+  color: var(--fg-muted);
+}
+@media (hover: hover) {
+  .coco-calendar-report-actions .coco-report-export:hover:not(:disabled) {
+    background: var(--button-ghost-hover-bg);
+    color: var(--fg);
+  }
+}
+.coco-calendar-report-actions .coco-report-export:active {
+  background: var(--active);
+}
+.coco-calendar-empty {
+  margin: 0;
+  padding: 16px 2px;
+  font-size: 12.5px;
+  color: var(--fg-dim, var(--fg-muted));
+}
+.coco-calendar-back.coco-button {
+  margin: 0 0 16px -6px;
+  padding: 5px 9px 5px 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.coco-calendar-back.coco-button:hover {
+  background: transparent;
+  color: var(--fg-muted);
+}
+@media (hover: hover) {
+  .coco-calendar-back.coco-button:hover:not(:disabled) {
+    background: var(--button-ghost-hover-bg);
+    color: var(--fg);
+  }
+}
+.coco-calendar-back.coco-button:active {
+  background: var(--active);
+}
+
+@container report-calendar (max-width: 420px) {
+  .coco-calendar.coco-section {
+    padding: 16px 14px 14px;
+  }
+  .coco-calendar-table {
+    width: calc(100% + 4px);
+    margin: 0 -2px;
+    border-spacing: 2px 4px;
+  }
+  .coco-calendar-day {
+    height: 40px;
+  }
+  .coco-calendar-record.coco-work-row {
+    padding: 11px 10px;
+    column-gap: 10px;
+  }
+  .coco-calendar-report-content {
+    padding: 4px 10px 14px 36px;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .coco-calendar-actions > .coco-button,
+  .coco-calendar-nav .coco-button,
+  .coco-calendar-report-actions .coco-report-export,
+  .coco-calendar-back.coco-button {
+    min-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coco-calendar-actions > .coco-button,
+  .coco-calendar-nav .coco-button,
+  .coco-calendar-day,
+  .coco-calendar-record-item + .coco-calendar-record-item::before,
+  .coco-calendar-chevron {
+    transition: none;
+    animation: none;
+  }
+  .coco-calendar-report-actions .coco-report-export,
+  .coco-calendar-back.coco-button {
+    transition: none;
+  }
+}

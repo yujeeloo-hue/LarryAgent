@@ -1,0 +1,549 @@
+.coco-view {
+  --coco-pane-inset: 16px;
+  background: var(--bg-main);
+}
+.coco-view-head > .ico,
+.coco-view-head > .ico svg { display: block; width: 20px; height: 20px; flex: none; }
+.coco-device-state { white-space: nowrap; }
+.coco-mobile-title, .coco-mobile-team-actions, .coco-mobile-report-actions { display: none; }
+.coco-frame { flex: 1; display: flex; min-height: 0; }
+.coco-workspace {
+  flex: 1; min-width: 0; min-height: 0;
+  display: grid; grid-template-columns: clamp(236px, 25%, 336px) minmax(0, 1fr) clamp(240px, 26%, 384px);
+}
+.coco-tabs { display: none; }
+.coco-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.coco-panel-team { background: var(--bg-sidebar); border-right: 1px solid var(--border); }
+.coco-panel-reports { border-left: 1px solid var(--border); }
+.coco-panel-head h2 { margin: 0; flex: 1; }
+.coco-panel-head-actions { display: inline-flex; align-items: center; gap: 6px; }
+.coco-muted { color: var(--fg-muted); font-size: 12px; line-height: 1.5; }
+.coco-control { justify-content: center; }
+.coco-icon-button { width: 30px; min-height: 28px; padding: 0; justify-content: center; }
+.coco-view :is(button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.coco-view .composer-send-btn:focus-visible { outline-offset: 3px; }
+.coco-offline { margin: auto; display: grid; justify-items: center; gap: 10px; padding: 20px; color: var(--fg-muted); text-align: center; }
+
+.coco-roster { list-style: none; margin: 0; }
+.coco-roster li + li { margin-top: 2px; }
+.coco-roster-item {
+  display: flex; align-items: center; gap: 0; padding-right: 5px;
+  border-radius: 9px; transition: background-color 0.12s ease;
+}
+.coco-roster-item:has(> .coco-member-edit) .coco-member { padding-right: 6px; }
+.coco-roster-item:not(:has(> .coco-member-edit)) { padding-right: 0; }
+.coco-member-front { flex: 1; min-width: 0; display: flex; align-items: center; }
+.coco-member-front > .coco-member { flex: 1; min-width: 0; }
+.coco-member-front > .coco-member:hover { background: transparent; }
+.coco-member-quick-edit { display: none; }
+.coco-roster-item:focus-within { background: var(--hover); }
+.coco-member-edit {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 26px; height: 26px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--fg-muted); opacity: 0.72;
+  font: inherit; cursor: pointer; box-shadow: none;
+  transition: opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.coco-member-edit:focus-visible { opacity: 1; border-color: rgba(var(--tint-rgb), 0.1); background: #ffffff; color: var(--fg); }
+.coco-member-edit:active:not(:disabled) { opacity: 1; background: var(--active); }
+.coco-member-edit:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (hover: hover) {
+  .coco-roster-item:hover { background: var(--hover); }
+  .coco-roster-item:hover .coco-member-edit:not(:disabled) { opacity: 1; color: var(--fg-muted); }
+  .coco-roster-item .coco-member-edit:hover:not(:disabled) {
+    opacity: 1; background: #ffffff; border-color: rgba(var(--tint-rgb), 0.1); color: var(--fg); box-shadow: none;
+  }
+}
+.coco-member-edit-label { display: none; }
+.coco-member-model {
+  display: block; font-size: 11px; color: var(--fg-dim, var(--fg-muted));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+div.coco-member { cursor: default; }
+div.coco-member:hover { background: transparent; }
+.coco-member-state[data-state="working"] { color: var(--accent); }
+.coco-member-state[data-state="blocked"] { color: var(--danger); }
+/* Every idle teammate reads "Available" in a 236px column, and that label alone eats ~50px the
+   name needs. Only the exceptional states (Working / Disabled) earn the space next to a name. */
+.coco-member-state[data-state="available"] { display: none; }
+.coco-avatar {
+  display: grid; place-items: center; flex: none; width: 26px; height: 26px;
+  border-radius: 7px; color: var(--accent); background: var(--accent-dim); font-size: 12px; font-weight: 650;
+}
+.coco-avatar:has(img) { background: transparent; }
+.coco-avatar img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.coco-avatar img.coco-built-in-avatar { filter: saturate(1.34) brightness(1.045); }
+/* The CoCo artwork turns while it works, so the running avatar is inline markup: an `<img>`
+   source cannot animate the rotor group inside the SVG. */
+.coco-avatar:has(> svg) { background: transparent; }
+.coco-avatar > svg { display: block; width: 100%; height: 100%; border-radius: inherit; }
+.coco-team-avatar-rotor { transform-box: view-box; transform-origin: 12px 11.48215px; }
+@keyframes coco-spin {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.55, .07, .35, 1); }
+  15% { transform: rotate(120deg); }
+  33.3333% { transform: rotate(120deg); animation-timing-function: cubic-bezier(.55, .07, .35, 1); }
+  48.3333% { transform: rotate(240deg); }
+  66.6667% { transform: rotate(240deg); animation-timing-function: cubic-bezier(.55, .07, .35, 1); }
+  81.6667% { transform: rotate(360deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes coco-team-avatar-color {
+  25% { fill: #359ded; }
+  50% { fill: #9f75e5; }
+  75% { fill: #e87895; }
+}
+@keyframes coco-avatar-spin { to { transform: rotate(360deg); } }
+
+.coco-chat-layout { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
+.coco-chat-footer {
+  display: flex; flex-direction: column; position: absolute; inset: auto 0 0;
+  z-index: 1; pointer-events: none;
+}
+.coco-chat-footer > :is(.coco-chat-activity, .coco-queue, .coco-readonly) { background: var(--bg-main); }
+.coco-chat-footer > :is(.coco-prompts, .coco-queue, .coco-readonly) { pointer-events: auto; }
+.coco-prompts:empty { display: none; }
+.coco-prompts {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 0 12px;
+}
+.coco-chat-scroll {
+  --conversation-composer-clearance: calc(var(--coco-chat-footer-height, 0px) + 6px);
+  scroll-padding-bottom: var(--conversation-composer-clearance);
+  overscroll-behavior: contain;
+}
+.coco-chat-scroll:has(.coco-chat-empty):not(:has(.coco-chat-prompt)) { display: flex; flex-direction: column; justify-content: center; }
+.coco-chat-empty { display: grid; justify-items: center; gap: 8px; padding: 24px 12px; text-align: center; color: var(--fg-muted); }
+.coco-chat-empty strong { color: var(--fg); }
+.coco-chat-empty p { margin: 0; font-size: 12px; }
+.coco-message.conversation-msg-assistant { display: flex; align-items: flex-start; gap: 9px; padding-inline: 10px; }
+.coco-message-content { min-width: 0; flex: 1; }
+.coco-message-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 7px; margin-bottom: 4px; font-size: 11px; color: var(--fg-muted); }
+.coco-message-meta strong { font-size: 12px; color: var(--fg); font-weight: 650; overflow-wrap: anywhere; }
+.coco-message-meta .count-pill { padding-inline: 6px; }
+.coco-message-content > .conversation-msg-body {
+  width: fit-content; max-width: 100%; padding: 10px 14px;
+  border: 1px solid var(--border); border-radius: 14px; border-start-start-radius: 4px;
+  background: rgba(var(--shade-rgb), 0.075); overflow-wrap: anywhere;
+}
+.coco-message.conversation-msg-user > .conversation-msg-body { border-start-end-radius: 4px; }
+.coco-message .conversation-msg-body > p { margin: 0; }
+.coco-message .coco-message-delivery {
+  margin-top: -5px; align-self: flex-end; color: var(--fg-muted); font-size: 11px;
+}
+.coco-chat-activity { padding: 5px var(--coco-pane-inset); color: var(--fg-muted); font-size: 11px; }
+.coco-chat-activity:empty { display: none; }
+/* Running state is CoCo's avatar at the end of the transcript, exactly like the desktop client. */
+.coco-live-typing { display: flex; align-items: center; margin-top: 18px; padding-inline: 10px; }
+.coco-live-typing[hidden] { display: none; }
+.coco-live-typing-text {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.coco-live-avatar.is-ring { position: relative; overflow: visible; }
+.coco-live-avatar.is-ring > img { border-radius: inherit; }
+.coco-live-avatar.is-ring::after {
+  content: ""; position: absolute; right: -1px; bottom: -2px; box-sizing: border-box;
+  width: 10px; height: 10px; border: 1.5px solid #bdbdbd; border-top-color: var(--accent);
+  border-radius: 50%; background: var(--bg-main); box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coco-live-avatar.is-spinning .coco-team-avatar-rotor { animation: coco-spin 6s linear infinite; }
+  .coco-live-avatar.is-spinning .coco-team-avatar-fill { animation: coco-team-avatar-color 12s ease-in-out infinite; }
+  .coco-live-avatar.is-ring::after { animation: coco-avatar-spin .8s linear infinite; }
+}
+.coco-chat-prompt.coco-ask-dock {
+  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+  gap: 0; margin: 0; padding: 11px 12px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--tint-rgb), 0.12);
+  background: var(--bg-elevated, var(--bg-main));
+  max-height: min(420px, 52vh);
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(var(--shade-rgb), 0.14), 0 1px 3px rgba(var(--shade-rgb), 0.08);
+}
+.coco-chat-prompt.coco-ask-dock.ask-stepper { padding: 0; }
+.coco-ask-dock-head {
+  display: flex; align-items: center; gap: 6px; min-width: 0; flex: none;
+  padding-bottom: 8px; margin-bottom: 9px;
+  border-bottom: 1px solid rgba(var(--tint-rgb), 0.1);
+  font-size: 11px; color: var(--fg-muted);
+}
+.coco-ask-dock-source {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 600; color: var(--fg);
+}
+.coco-ask-dock-counter {
+  flex: none; font-variant-numeric: tabular-nums;
+  padding: 1px 6px; border-radius: 999px;
+  border: 1px solid rgba(var(--tint-rgb), 0.1);
+  background: rgba(var(--tint-rgb), 0.05);
+  color: var(--fg-muted); font-size: 10px; font-weight: 550;
+}
+.coco-ask-dock-head > .coco-ask-dock-counter:last-child { margin-left: auto; }
+.coco-ask-dock-link {
+  margin-left: auto; flex: none;
+  padding: 2px 7px; border-radius: 5px;
+  border: 1px solid rgba(var(--tint-rgb), 0.1);
+  background: rgba(var(--tint-rgb), 0.04);
+  color: var(--fg-muted); font: inherit; font-size: 10.5px; cursor: pointer;
+}
+.coco-ask-dock-link:active { background: rgba(var(--tint-rgb), 0.1); }
+@media (hover: hover) {
+  .coco-ask-dock-link:hover {
+    color: var(--fg); border-color: rgba(var(--tint-rgb), 0.2);
+    background: rgba(var(--tint-rgb), 0.07);
+  }
+}
+.coco-ask-dock-body { min-height: 0; overflow-y: auto; }
+.coco-ask-approval-body { display: flex; flex-direction: column; gap: 6px; }
+.coco-ask-approval-body > :is(small, pre) { margin: 0; overflow-wrap: anywhere; }
+.coco-ask-approval-body > pre { overflow: auto; max-height: 140px; font-size: 11px; white-space: pre-wrap; }
+.coco-ask-approval-actions {
+  display: flex; justify-content: flex-end; gap: 7px; flex: none;
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(var(--tint-rgb), 0.1);
+}
+.coco-ask-panel .content-card-ask-user { gap: 9px; }
+.coco-ask-panel .content-card-ask-user-question { font-size: 13px; line-height: 1.45; }
+.coco-ask-panel .content-card-ask-user-context { display: none; }
+.coco-ask-panel.has-detail .content-card-ask-user-context { display: block; margin: -4px 0 0; font-size: 11.5px; }
+.coco-ask-panel .content-card-ask-user-options { gap: 6px; }
+.coco-ask-panel .content-card-ask-user-option { padding: 8px 10px; gap: 8px; }
+.coco-ask-panel .content-card-ask-user-custom-input { min-height: 36px; max-height: 104px; padding: 7px 10px; font-size: 12px; }
+.coco-ask-panel .content-card-ask-user-footer { padding-top: 8px; }
+.coco-ask-panel .content-card-ask-user-confirm { padding: 5px 12px; font-size: 12px; }
+.coco-message.conversation-msg-user > .conversation-msg-body.is-ask-answer {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+}
+.coco-qa-quote {
+  padding-left: 7px; border-left: 2px solid rgba(var(--tint-rgb), 0.22);
+  font-size: 11px; line-height: 1.35; color: var(--fg-muted); overflow-wrap: anywhere;
+}
+.coco-qa-comment {
+  font-size: 11.5px; line-height: 1.4; color: var(--fg-muted);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.coco-queue { font-size: 11px; color: var(--fg-muted); margin: 0 var(--coco-pane-inset); }
+.coco-queue summary { padding: 5px 0; cursor: pointer; }
+.coco-queue ul { list-style: none; margin: 0 0 5px; padding: 0; max-height: 106px; overflow-y: auto; }
+.coco-queue li { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+.coco-queue li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coco-compose-wrap { border-top: 0; padding: 10px 12px; background: transparent; }
+html .coco-compose-wrap :is(.coco-compose, .composer-pill) {
+  pointer-events: auto; background: rgba(255, 255, 255, 0.68);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 12px rgba(var(--shade-rgb), 0.18), 0 1px 3px rgba(var(--shade-rgb), 0.09);
+}
+.coco-compose .composer-controls { justify-content: flex-end; }
+.coco-compose .coco-composer {
+  min-height: 1.5em; max-height: 7.5em; field-sizing: content; overflow-y: auto;
+}
+.coco-readonly { display: flex; align-items: center; gap: 7px; padding: 13px var(--coco-pane-inset); border-top: 1px solid var(--border); font-size: 12px; color: var(--fg-muted); }
+
+@media (min-width: 769px) {
+  .coco-chat-footer:has(.coco-readonly) { display: contents; }
+  .coco-chat-layout:has(.coco-readonly) .coco-chat-scroll { --conversation-composer-clearance: 14px; }
+  .coco-chat-footer:has(.coco-compose-wrap) { width: min(100%, 960px); margin-inline: auto; }
+  .coco-prompts { padding: 0 clamp(16px, 2vw, 28px); }
+  .coco-compose-wrap { padding: 16px clamp(16px, 2vw, 28px) 22px; }
+  .coco-compose { padding: 16px 16px 12px; border-radius: 18px; }
+  html .coco-compose-wrap .coco-compose:focus-within {
+    border-color: rgba(var(--accent-rgb), 0.28);
+    box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.28), 0 4px 12px rgba(var(--shade-rgb), 0.18), 0 1px 3px rgba(var(--shade-rgb), 0.09);
+  }
+  .coco-compose .coco-composer {
+    flex: none; font-size: 15px; min-height: 4.5em; max-height: min(18em, 36dvh); resize: vertical;
+  }
+}
+
+.coco-report-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.coco-calendar { padding: 14px var(--coco-pane-inset) 12px; border-bottom: 1px solid var(--border); }
+.coco-month { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px; }
+.coco-month h3, .coco-report-day h3 { font-size: 13px; font-weight: 650; margin: 0; }
+.coco-month-nav, .coco-month-arrows { display: flex; gap: 4px; }
+.coco-calendar-grid { width: 100%; table-layout: fixed; border-spacing: 3px; }
+.coco-calendar-grid th { padding-bottom: 3px; text-align: center; font-size: 11px; color: var(--fg-muted); font-weight: 550; }
+.coco-calendar-grid td { padding: 0; height: 32px; }
+.coco-date {
+  position: relative; display: grid; place-items: center; width: 100%; min-height: 32px;
+  border: 1px solid transparent; border-radius: 7px; padding: 3px 0 8px; background: transparent;
+  font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.coco-date:hover { background: var(--hover); }
+.coco-date[aria-current="date"] { border-color: var(--border); color: var(--accent); font-weight: 650; }
+.coco-date[aria-pressed="true"] { background: var(--active); color: var(--accent); font-weight: 650; }
+.coco-date-markers { position: absolute; inset: auto 0 4px; display: flex; justify-content: center; gap: 3px; }
+.coco-marker { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.coco-marker.is-report { color: var(--accent); }
+.coco-marker.is-complete { color: var(--ok); }
+.coco-calendar-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 6px; font-size: 11px; color: var(--fg-muted); }
+.coco-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.coco-report-day { padding: 13px var(--coco-pane-inset) 16px; }
+.coco-report-day h3 { margin-bottom: 9px; }
+.coco-report-day p.coco-muted { margin: 0; }
+.coco-report-records > * + * { border-top: 1px solid var(--hairline); }
+.coco-report-record[open] > summary { background: var(--hover); }
+.coco-record-head { gap: 7px; min-height: 38px; list-style: none; }
+summary.coco-record-head::-webkit-details-marker { display: none; }
+.coco-record-head strong { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.coco-record-head time { flex-shrink: 0; color: var(--fg-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.coco-record-head svg:first-child { color: var(--fg-muted); }
+.coco-report-record[open] .coco-record-head svg:last-child { transform: rotate(180deg); }
+.coco-record-head.coco-completion { background: transparent; cursor: default; }
+.coco-completion svg:first-child { color: var(--ok); }
+.coco-record-body { padding: 10px 9px 12px; display: grid; gap: 10px; min-width: 0; }
+.coco-record-body > .coco-control { justify-self: start; }
+.coco-report-markdown { font-size: 13px; min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
+.coco-report-markdown > :first-child { margin-top: 0; }
+.coco-report-markdown > :last-child { margin-bottom: 0; }
+.coco-related-work { padding-top: 8px; border-top: 1px solid var(--border); font-size: 11px; color: var(--fg-muted); overflow-wrap: anywhere; }
+.coco-related-work ul { padding-left: 17px; margin: 4px 0 0; }
+
+.coco-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.coco-modal-backdrop {
+  position: fixed; inset: 0; z-index: 10000; padding: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--scrim, rgba(0, 0, 0, 0.55));
+}
+.coco-editor-dialog { width: min(520px, 100%); max-height: calc(100dvh - 40px); }
+.coco-editor-body { min-height: 0; }
+.coco-editor-form { gap: 12px; }
+.coco-editor-avatar-bar { display: flex; align-items: center; gap: 12px; }
+.coco-editor-avatar-preview .coco-avatar { width: 48px; height: 48px; border-radius: 12px; font-size: 18px; }
+.coco-editor-avatar-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.coco-editor-avatar-btn { gap: 5px; font-size: 12px; padding: 5px 10px; }
+.coco-editor-avatar-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--active); }
+.coco-avatar-presets { display: grid; gap: 6px; margin-top: 4px; }
+.coco-profile-presets { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.coco-teammate-presets { grid-template-columns: repeat(5, minmax(0, 1fr)); max-height: 176px; overflow-y: auto; padding: 2px; }
+.coco-avatar-preset {
+  position: relative; aspect-ratio: 1; padding: 3px; border: 1.5px solid var(--border);
+  border-radius: 9px; background: transparent; cursor: pointer; display: grid; place-items: center;
+  overflow: hidden;
+}
+.coco-avatar-preset:hover:not(:disabled) { border-color: var(--fg-muted); background: var(--hover); }
+.coco-avatar-preset[aria-pressed="true"] { border-color: var(--accent); background: var(--active); box-shadow: 0 0 0 1px var(--accent); }
+.coco-avatar-preset:disabled { opacity: 0.45; cursor: default; }
+.coco-avatar-preset img { display: block; width: 100%; height: 100%; border-radius: 6px; object-fit: cover; }
+.coco-editor-select { cursor: pointer; }
+.coco-editor-textarea {
+  height: auto; min-height: 84px; padding: 9px 11px; line-height: 1.5; resize: vertical;
+}
+.coco-editor-field-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.coco-editor-check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
+.coco-editor-details { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.coco-editor-details summary { cursor: pointer; font-size: 12px; font-weight: 550; }
+.coco-editor-actions { align-items: center; }
+.coco-editor-actions .spacer { flex: 1; }
+.coco-editor-delete { margin-right: 0; }
+
+@media (max-width: 768px) {
+  .coco-view { --coco-content-bottom: 24px; }
+  :root { --coco-tab-icon: 26px; }
+  .coco-view-head { background: var(--mobile-head-surface); }
+  .coco-view-head > :is(.ico, .coco-desktop-title, .ctx, .coco-device-state, .head-conn) { display: none; }
+  .coco-view-head > .coco-mobile-title { display: block; }
+  .coco-mobile-team-actions:not([hidden]) { display: flex; }
+  .coco-mobile-report-actions:not([hidden]) { display: flex; }
+  .coco-view-head:has(> .coco-mobile-report-actions:not([hidden])) { gap: 6px; }
+  .coco-view-head:has(> .coco-mobile-report-actions:not([hidden])) > .spacer { display: none; }
+  .coco-view-head:has(> .coco-mobile-report-actions:not([hidden])) > .coco-mobile-title { margin-inline-end: auto; }
+  .coco-workspace { display: flex; flex-direction: column; }
+  .coco-tabs {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none;
+    padding: 4px 12px calc(4px + max(0px, var(--safe-area-bottom) - var(--kb-inset, 0px)));
+    gap: 6px; border-top: 1px solid var(--border); background: var(--bg);
+  }
+  .coco-tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 48px; min-width: 0; gap: 3px; padding: 4px 2px;
+    border: 0; border-radius: 10px; background: transparent; color: var(--fg-muted);
+    font-size: 11px; font-weight: 600; line-height: 1.2; cursor: pointer;
+  }
+  /* No CSS filter here: a filter paints the artwork into its own layer, which mobile WebViews
+     can rasterise at CSS resolution and upscale — that is what made the tab icons look blurry. */
+  .coco-tab .workspace-artwork {
+    width: var(--coco-tab-icon); height: var(--coco-tab-icon);
+  }
+  .coco-tab[aria-pressed="false"] .workspace-artwork { opacity: 0.88; }
+  .coco-tab[aria-pressed="true"] { background: var(--active); color: var(--accent); }
+  .coco-panel { flex: 1; border: 0; }
+  .coco-panel-head { display: none; }
+  .coco-modal-backdrop { padding: 12px; }
+  /* Sheet-like editor: the head stays put and only the form body scrolls, so the close
+     button can never scroll out of reach and the panel does not fight the keyboard. */
+  .coco-editor-dialog {
+    padding: 12px 14px calc(14px + max(0px, var(--safe-area-bottom, 0px)));
+    max-height: calc(100dvh - 24px);
+    gap: 10px;
+    overflow: hidden;
+  }
+  .coco-editor-dialog > .th-dialog-head { flex: none; align-items: center; }
+  .coco-editor-dialog .coco-icon-button {
+    width: var(--mobile-control-height);
+    min-width: var(--mobile-control-height);
+    height: var(--mobile-control-height);
+    min-height: var(--mobile-control-height);
+    padding: 0;
+    margin-inline-start: auto;
+    border-radius: 11px;
+  }
+  .coco-editor-dialog .coco-icon-button svg { width: 18px; height: 18px; }
+  .coco-editor-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .coco-editor-form { gap: 14px; }
+  /* A validation error has to stay visible when the footer submit fires from a scrolled body. */
+  .coco-editor-form > .th-inline-error {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  /* The panel body already scrolls: drop the clipped nested scroller that used to cut
+     the third avatar row in half. */
+  .coco-teammate-presets { max-height: none; overflow: visible; padding: 0; }
+  .coco-avatar-preset { border-radius: 10px; }
+  .coco-editor-avatar-bar { flex-wrap: wrap; gap: 8px 10px; }
+  .coco-editor-avatar-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .coco-editor-avatar-actions > .coco-editor-avatar-btn {
+    min-width: 0;
+    padding-inline: 8px;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.25;
+    overflow: hidden;
+  }
+  /* Actions become a pinned sheet footer: they never scroll out of reach, the destructive
+     action gets its own full-width row, and Cancel/Save share the primary row. */
+  :root .th-dialog-actions.coco-editor-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    padding: 10px 0 12px;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  html[data-theme="light"] .th-dialog-actions.coco-editor-actions { background: #fff; }
+  :root .th-dialog-actions.coco-editor-actions > .coco-editor-delete {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  :root .th-dialog-actions.coco-editor-actions > .btn:last-child { grid-column: auto; width: 100%; }
+  .coco-mobile-team-actions .coco-add-teammate { width: 44px; height: 44px; padding: 0; border-radius: 11px; }
+  .coco-roster { padding: 4px 8px var(--coco-content-bottom); }
+  .coco-roster-item { --coco-edit-width: 76px; position: relative; overflow: hidden; padding-right: 0; border-radius: 9px; }
+  .coco-roster-item:focus-within { background: transparent; }
+  .coco-roster-item:has(> .coco-member-edit:not(:disabled)) { touch-action: pan-y; }
+  .coco-roster-item > .coco-member-front {
+    position: relative; z-index: 1; width: 100%; background: #fff;
+    transform: translateX(calc(-1 * var(--row-swipe-offset, 0px)));
+    transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .coco-member-front > .coco-member { border-radius: 0; background: transparent; }
+  .coco-roster-item:has(> .coco-member-edit) .coco-member { padding-right: 4px; }
+  .coco-member-front > button.coco-member:active { background: var(--hover); }
+  .coco-member-quick-edit {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 44px; height: 44px; margin-right: 4px; padding: 0;
+    border: 0; background: transparent; color: var(--fg-muted); cursor: pointer;
+    transition: opacity 110ms ease;
+  }
+  .coco-member-quick-edit-box {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 9px;
+    border: 1px solid rgba(var(--tint-rgb), 0.1); background: #fff;
+    box-shadow: 0 1px 2px rgba(var(--shade-rgb), 0.08);
+    transition: background-color 110ms ease, transform 90ms ease;
+  }
+  .coco-member-quick-edit:active:not(:disabled) .coco-member-quick-edit-box {
+    background: var(--hover); transform: scale(0.94);
+  }
+  .coco-member-quick-edit:disabled { opacity: 0.45; cursor: not-allowed; }
+  .coco-member-quick-edit:disabled .coco-member-quick-edit-box {
+    border-style: dashed; background: transparent; box-shadow: none;
+  }
+  .coco-roster-item:is(.is-open, .is-swiping) .coco-member-quick-edit { opacity: 0; pointer-events: none; }
+  .coco-roster-item.is-open { --row-swipe-offset: var(--coco-edit-width); }
+  .coco-roster-item.is-swiping > .coco-member-front { transition: none; }
+  html .coco-roster .coco-roster-item > .coco-member-edit {
+    position: absolute; inset: 0 0 0 auto; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    width: var(--coco-edit-width); height: auto; padding: 0; gap: 5px; border: 0; border-radius: 0;
+    opacity: 0; pointer-events: none; background: var(--accent); color: var(--on-accent);
+    font-size: 12px; font-weight: 600; transition: opacity 0s 220ms;
+  }
+  html .coco-roster .coco-roster-item:is(.is-open, .is-swiping) > .coco-member-edit {
+    opacity: 1; transition: none;
+  }
+  html .coco-roster .coco-roster-item.is-open > .coco-member-edit { pointer-events: auto; }
+  .coco-roster-item > .coco-member-edit:disabled { display: none; }
+  .coco-roster-item > .coco-member-edit:focus-visible { outline-color: var(--on-accent); background: var(--accent); color: var(--on-accent); }
+  .coco-member-edit-label { display: block; }
+  .coco-workspace[data-panel="team"] .coco-panel:not(.coco-panel-team),
+  .coco-workspace[data-panel="chat"] .coco-panel:not(.coco-panel-chat),
+  .coco-workspace[data-panel="reports"] .coco-panel:not(.coco-panel-reports) { display: none; }
+  :is(.coco-member, .coco-message, .coco-live-typing) > .coco-avatar {
+    width: 36px; height: 36px; border-radius: 10px; font-size: 15px;
+  }
+  /* Ignore the inline height set by desktop resizing when the phone layout takes over. */
+  .coco-compose .coco-composer { height: auto !important; }
+  :is(.coco-roster, .coco-chat-scroll, .coco-report-scroll) {
+    position: relative;
+  }
+  :is(.coco-roster, .coco-chat-scroll, .coco-report-scroll)::after {
+    content: ""; position: absolute; inset: 100% 0 auto; height: 1px; pointer-events: none;
+  }
+  .coco-calendar-grid td, .coco-date { min-height: 40px; }
+  .coco-month { justify-content: center; text-align: center; }
+  .coco-month-nav .coco-control {
+    height: var(--mobile-control-height); padding: 0 12px; border-radius: 11px;
+    font-size: var(--mobile-button-font);
+  }
+  .coco-month-nav .coco-icon-button { width: var(--mobile-control-height); padding: 0; }
+  .coco-month-arrows { gap: 0; }
+  .coco-month-arrows .coco-icon-button:first-child {
+    border-start-end-radius: 0; border-end-end-radius: 0; border-inline-end: 0;
+  }
+  .coco-month-arrows .coco-icon-button:last-child {
+    border-start-start-radius: 0; border-end-start-radius: 0;
+  }
+  .coco-report-day { padding-bottom: var(--coco-content-bottom); }
+  .coco-report-records { margin-inline: calc(-1 * var(--coco-pane-inset)); }
+  .coco-report-records .coco-record-head {
+    min-height: 44px; padding-inline: var(--coco-pane-inset); border-radius: 0;
+  }
+  .coco-report-records .coco-record-body { padding-inline: var(--coco-pane-inset); }
+  .coco-report-markdown { font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) {
+    .coco-roster-item > .coco-member-front,
+    .coco-member-quick-edit,
+    .coco-member-quick-edit-box,
+    html .coco-roster .coco-roster-item > .coco-member-edit { transition: none; }
+  }
+}
+@media (max-width: 360px) {
+  .coco-view { --coco-pane-inset: 12px; }
+  .coco-view .coco-view-head { gap: 6px; }
+  .coco-view .coco-view-head:has(> .coco-mobile-report-actions:not([hidden])) { gap: 4px; padding-inline: 4px 8px; }
+  .coco-month-nav .coco-control:not(.coco-icon-button) { padding-inline: 9px; }
+  .coco-teammate-presets,
+  .coco-profile-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root .th-dialog-actions.coco-editor-actions > .btn { padding-inline: 6px; }
+}

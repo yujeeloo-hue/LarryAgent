@@ -1,0 +1,5 @@
+{
+  "name": "jellybot-stress",
+  "private": true,
+  "main": "electron-main.cjs"
+}

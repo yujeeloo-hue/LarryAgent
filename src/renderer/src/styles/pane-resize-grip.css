@@ -1,0 +1,84 @@
+/* The grip sits on a pane edge while the existing gutter remains draggable. */
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled)) {
+  cursor: default;
+  --pane-grip-center: clamp(min(17px, 50%), var(--pane-grip-pointer, 50%), max(50%, calc(100% - 17px)));
+}
+
+.app-shell.is-pane-resizing,
+.app-shell.is-pane-resizing * {
+  cursor: default !important;
+}
+
+.app-shell.is-dev-mode .monaco-sash {
+  --pane-grip-edge: 50%;
+}
+
+.pane-resize-grip--start {
+  --pane-grip-x: calc(var(--pane-grip-edge, 0%) + 8px);
+  --pane-grip-angle: 180deg;
+}
+
+.pane-resize-grip[aria-orientation="horizontal"],
+.app-shell.is-dev-mode .monaco-sash.horizontal {
+  --pane-grip-x: var(--pane-grip-center);
+  --pane-grip-y: calc(var(--pane-grip-edge, 100%) - 8px);
+  --pane-grip-angle: 90deg;
+}
+
+.pane-resize-grip--start[aria-orientation="horizontal"] {
+  --pane-grip-y: calc(var(--pane-grip-edge, 0%) + 8px);
+  --pane-grip-angle: -90deg;
+}
+
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled))::before,
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled))::after {
+  content: "";
+  position: absolute;
+  inset: auto;
+  left: var(--pane-grip-x, calc(var(--pane-grip-edge, 100%) - 8px));
+  top: var(--pane-grip-y, var(--pane-grip-center));
+  transform: translate(-50%, -50%) rotate(var(--pane-grip-angle, 0deg));
+  opacity: var(--pane-grip-opacity, 0);
+}
+
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled))::before {
+  box-sizing: border-box;
+  width: 16px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-right: 0;
+  border-radius: 7px 0 0 7px;
+  background: var(--pane-grip-background, var(--bg-elevated));
+  pointer-events: var(--pane-grip-pointer-events, none);
+}
+
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled))::after {
+  width: 14px;
+  height: 14px;
+  background: var(--pane-grip-color, var(--fg-muted));
+  mask: url("../../../shared/icons/svg/GripVertical.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled)):is(:hover, :focus-visible) {
+  --pane-grip-opacity: 1;
+  --pane-grip-pointer-events: auto;
+  --pane-grip-background: var(--surface-2);
+  --pane-grip-color: var(--fg);
+}
+
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled)).is-grip-dragging {
+  --pane-grip-opacity: 1;
+  --pane-grip-pointer-events: auto;
+  --pane-grip-background: var(--surface-2);
+  --pane-grip-color: var(--accent);
+}
+
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled)):focus-visible {
+  outline: none;
+}
+
+:is(.pane-resize-grip, .app-shell.is-dev-mode .monaco-sash:not(.disabled)):focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,457 @@
+{
+  "_meta": {
+    "description": "FSM benchmark structural/token baseline — regenerated ONLY via the command below.",
+    "updateCommand": "UPDATE_BASELINE=1 node --import tsx --test src/agent/fsm/graphBaseline.test.ts",
+    "generatedAt": "2026-12-12T04:19:31.030Z"
+  },
+  "entries": {
+    "S1_react_baseline": {
+      "fingerprint": "ce1fde56",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 3,
+        "nodeVisits": {
+          "start": 1,
+          "agent": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 6199,
+          "maxCall": 6199
+        },
+        "visitOrder": [
+          "start",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S2_react_selfloop": {
+      "fingerprint": "ce1fde56",
+      "metrics": {
+        "modelCalls": 0,
+        "toolCalls": 0,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "agent": 2,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 0,
+          "maxCall": 0
+        },
+        "visitOrder": [
+          "start",
+          "agent",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S3_v3_direct": {
+      "fingerprint": "450902ec",
+      "metrics": {
+        "modelCalls": 2,
+        "toolCalls": 1,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "agent": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 16,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S4_v3_plan_lane": {
+      "fingerprint": "450902ec",
+      "metrics": {
+        "modelCalls": 3,
+        "toolCalls": 3,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "plan_writer": 1,
+          "plan_reviewer": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 24,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "plan_writer",
+          "plan_reviewer",
+          "end"
+        ]
+      }
+    },
+    "S5_v3_validator_loop": {
+      "fingerprint": "450902ec",
+      "metrics": {
+        "modelCalls": 2,
+        "toolCalls": 1,
+        "edgeHops": 5,
+        "nodeVisits": {
+          "start": 1,
+          "executor": 2,
+          "execution_validator": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 16,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "executor",
+          "execution_validator",
+          "executor",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S6_subagent_loop": {
+      "fingerprint": "631488bf",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 2,
+        "nodeVisits": {
+          "start": 1,
+          "subagent": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 3351,
+          "maxCall": 3351
+        },
+        "visitOrder": [
+          "start",
+          "subagent",
+          "end"
+        ]
+      }
+    },
+    "S7a_skill_reflect_eligible": {
+      "fingerprint": "450902ec",
+      "metrics": {
+        "modelCalls": 2,
+        "toolCalls": 0,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "skill_reflect_gate": 1,
+          "skill_reflector": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 16,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "skill_reflect_gate",
+          "skill_reflector",
+          "end"
+        ]
+      }
+    },
+    "S7b_skill_reflect_skip": {
+      "fingerprint": "450902ec",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 3,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 8,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S8_custom_graph_pipeline": {
+      "fingerprint": "ce1fde56",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 3,
+        "nodeVisits": {
+          "start": 1,
+          "agent": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 6199,
+          "maxCall": 6199
+        },
+        "visitOrder": [
+          "start",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S1_react_baseline@win32": {
+      "fingerprint": "ce1fde56",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 3,
+        "nodeVisits": {
+          "start": 1,
+          "agent": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 6153,
+          "maxCall": 6153
+        },
+        "visitOrder": [
+          "start",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S2_react_selfloop@win32": {
+      "fingerprint": "ce1fde56",
+      "metrics": {
+        "modelCalls": 0,
+        "toolCalls": 0,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "agent": 2,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 0,
+          "maxCall": 0
+        },
+        "visitOrder": [
+          "start",
+          "agent",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S3_v3_direct@win32": {
+      "fingerprint": "9da0bf2a",
+      "metrics": {
+        "modelCalls": 2,
+        "toolCalls": 1,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "agent": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 16,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S4_v3_plan_lane@win32": {
+      "fingerprint": "9da0bf2a",
+      "metrics": {
+        "modelCalls": 3,
+        "toolCalls": 3,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "plan_writer": 1,
+          "plan_reviewer": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 24,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "plan_writer",
+          "plan_reviewer",
+          "end"
+        ]
+      }
+    },
+    "S5_v3_validator_loop@win32": {
+      "fingerprint": "9da0bf2a",
+      "metrics": {
+        "modelCalls": 2,
+        "toolCalls": 1,
+        "edgeHops": 5,
+        "nodeVisits": {
+          "start": 1,
+          "executor": 2,
+          "execution_validator": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 16,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "executor",
+          "execution_validator",
+          "executor",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S6_subagent_loop@win32": {
+      "fingerprint": "631488bf",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 2,
+        "nodeVisits": {
+          "start": 1,
+          "subagent": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 3327,
+          "maxCall": 3327
+        },
+        "visitOrder": [
+          "start",
+          "subagent",
+          "end"
+        ]
+      }
+    },
+    "S7a_skill_reflect_eligible@win32": {
+      "fingerprint": "9da0bf2a",
+      "metrics": {
+        "modelCalls": 2,
+        "toolCalls": 0,
+        "edgeHops": 4,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "skill_reflect_gate": 1,
+          "skill_reflector": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 16,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "skill_reflect_gate",
+          "skill_reflector",
+          "end"
+        ]
+      }
+    },
+    "S7b_skill_reflect_skip@win32": {
+      "fingerprint": "9da0bf2a",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 3,
+        "nodeVisits": {
+          "start": 1,
+          "analyser": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 8,
+          "maxCall": 8
+        },
+        "visitOrder": [
+          "start",
+          "analyser",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    },
+    "S8_custom_graph_pipeline@win32": {
+      "fingerprint": "ce1fde56",
+      "metrics": {
+        "modelCalls": 1,
+        "toolCalls": 0,
+        "edgeHops": 3,
+        "nodeVisits": {
+          "start": 1,
+          "agent": 1,
+          "skill_reflect_gate": 1,
+          "end": 1
+        },
+        "estPromptTokens": {
+          "total": 6153,
+          "maxCall": 6153
+        },
+        "visitOrder": [
+          "start",
+          "agent",
+          "skill_reflect_gate",
+          "end"
+        ]
+      }
+    }
+  }
+}

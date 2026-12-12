@@ -1,0 +1,39 @@
+.scroll-to-bottom-button {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(var(--tint-rgb), 0.1);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 62%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: none;
+  color: var(--fg-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.scroll-to-bottom-button > svg {
+  flex: none;
+  width: auto;
+  height: 100%;
+}
+
+:root[data-theme="dark"] .scroll-to-bottom-button {
+  background: var(--composer-surface);
+}
+
+@media (hover: hover) {
+  .scroll-to-bottom-button:hover {
+    border-color: rgba(var(--tint-rgb), 0.2);
+    background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+    color: var(--fg);
+  }
+}
+
+.scroll-to-bottom-button[hidden] {
+  display: none;
+}

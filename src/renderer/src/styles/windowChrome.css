@@ -1,0 +1,78 @@
+.app-brand-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 3.5px;
+  user-select: none;
+  pointer-events: none;
+}
+
+html.platform-win32 .app-brand-icon-dog {
+  flex: 0 0 16px;
+  border-radius: 0;
+  color: var(--fg);
+  background-color: currentColor;
+  -webkit-mask-image: var(--dog-head-mask);
+  mask-image: var(--dog-head-mask);
+  -webkit-mask-size: 115%;
+  mask-size: 115%;
+  -webkit-mask-position: center calc(50% + 1px);
+  mask-position: center calc(50% + 1px);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.title-bar-actions.has-caption {
+  padding-right: 0;
+  align-self: stretch;
+}
+
+.title-bar-caption-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  gap: 4px;
+  margin-inline-end: 8px;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.title-bar-caption-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--titlebar-button-size, 24px);
+  height: var(--titlebar-button-size, 24px);
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mono-icon-ink);
+  cursor: pointer;
+}
+
+.title-bar-caption-btn:focus-visible {
+  outline: 2px solid var(--button-focus-ring);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .title-bar-caption-btn:hover {
+    background: var(--button-ghost-hover-bg);
+  }
+
+  .title-bar-caption-btn.caption-close:hover {
+    background: var(--button-ghost-danger-hover-bg);
+    color: var(--button-danger-list-fg);
+  }
+}
+
+.title-bar-caption-btn:active svg {
+  transform: translateY(1px);
+}
+
+.title-bar-caption-btn svg {
+  display: block;
+}

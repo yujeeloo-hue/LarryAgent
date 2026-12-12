@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Compaction stress</title>
+    <style>
+      html, body, #app { height: 100%; margin: 0; background: #141414; color: #e8e8e8; }
+      #app { overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      function stressReport(message) {
+        if (/ResizeObserver loop/.test(message || "")) return;
+        if (window.stress && window.stress.fail) window.stress.fail(message || "page error");
+      }
+      window.addEventListener("error", (event) => stressReport(event.message));
+      window.addEventListener("unhandledrejection", (event) => {
+        const reason = event.reason;
+        stressReport(reason instanceof Error ? reason.message : String(reason));
+      });
+    </script>
+    <script type="module" src="./src/compact.ts"></script>
+  </body>
+</html>

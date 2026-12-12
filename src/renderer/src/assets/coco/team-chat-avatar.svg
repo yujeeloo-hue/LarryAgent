@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="coco-team-avatar-art" viewBox="0 0 24 24">
+  <path fill="#FFE178" d="M0 0h24v24H0z"/>
+  <g class="coco-team-avatar-rotor">
+    <path class="coco-team-avatar-fill" fill="#16C9A0" d="M8.235 2h7.53a6 6 0 0 1 5.196 9l-3.765 6.521a6 6 0 0 1-10.392 0L3.039 11a6 6 0 0 1 5.196-9Z" transform="translate(1.2 2.326) scale(.9)"/>
+  </g>
+  <g transform="translate(.55 1.2)">
+    <g fill="#FFF">
+      <ellipse cx="8.63" cy="4.55" rx="2.65" ry="2.9"/>
+      <ellipse cx="15.37" cy="4.55" rx="2.65" ry="2.9"/>
+    </g>
+    <g fill="#111">
+      <circle cx="9.37" cy="4.67" r="1.37"/>
+      <circle cx="16.11" cy="4.67" r="1.37"/>
+    </g>
+    <g fill="#FFF">
+      <circle cx="8.97" cy="4.24" r=".44"/>
+      <circle cx="15.71" cy="4.24" r=".44"/>
+    </g>
+    <path d="M10.25 10.25q1.75 1.72 3.5 0" fill="none" stroke="#174C49" stroke-width="1" stroke-linecap="round"/>
+  </g>
+</svg>

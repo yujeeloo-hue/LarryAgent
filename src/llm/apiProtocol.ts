@@ -1,0 +1,240 @@
+import type { JsonObject, JsonValue } from "../session/types.js";
+
+export type LlmApiProtocol = "auto" | "chat_completions" | "responses" | "gemini";
+export type ResolvedLlmApiProtocol = Exclude<LlmApiProtocol, "auto">;
+export type ImageGenApiProtocol = "auto" | "openai_images" | "gemini";
+export type ResolvedImageGenApiProtocol = Exclude<ImageGenApiProtocol, "auto">;
+export type GeminiImageMode = "generate_content" | "predict";
+export type LlmApiEndpointConfig = {
+  baseUrl: string;
+  model?: string | undefined;
+  rawEndpoint?: boolean;
+  apiProtocol?: LlmApiProtocol | undefined;
+};
+export type ImageGenEndpointConfig = {
+  baseUrl: string;
+  model?: string | undefined;
+  rawEndpoint?: boolean;
+  apiProtocol?: ImageGenApiProtocol | undefined;
+};
+
+const GEMINI_METHOD_SUFFIX = /\/models\/[^/]+:(?:streamGenerateContent|generateContent)\/*$/i;
+const GEMINI_PREDICT_SUFFIX = /\/models\/[^/]+:predict\/*$/i;
+const GEMINI_IMAGE_METHOD_SUFFIX = /\/models\/[^/]+:(?:streamGenerateContent|generateContent|predict)\/*$/i;
+const ENDPOINT_SUFFIX = /\/(?:chat\/completions|responses|models\/[^/]+:(?:streamGenerateContent|generateContent))\/*$/i;
+const IMAGEGEN_ENDPOINT_SUFFIX = /\/(?:images\/generations|models\/[^/]+:(?:streamGenerateContent|generateContent|predict))\/*$/i;
+
+function splitUrl(value: string): { path: string; suffix: string } {
+  const start = value.search(/[?#]/);
+  return start < 0 ? { path: value, suffix: "" }
+    : { path: value.slice(0, start), suffix: value.slice(start) };
+}
+
+export function normalizeLlmBaseUrl(baseUrl: string, rawEndpoint = false): string {
+  if (rawEndpoint) return baseUrl.trim();
+  const { path, suffix } = splitUrl(baseUrl.trim());
+  return path.replace(/\/+$/, "") + suffix;
+}
+
+export function normalizeGeminiModelId(model: string): string {
+  return model.trim().replace(/^models\//i, "");
+}
+
+export function isOfficialGeminiApiUrl(baseUrl: string): boolean {
+  try {
+    const url = new URL(baseUrl.trim());
+    return url.hostname.toLowerCase() === "generativelanguage.googleapis.com" &&
+      !/\/openai(?:\/|$)/i.test(url.pathname);
+  } catch { return false; }
+}
+
+function isKimiCodingProfile(baseUrl: string): boolean {
+  try {
+    const url = new URL(baseUrl.trim());
+    return url.hostname.toLowerCase() === "api.kimi.com" &&
+      /^\/coding\/v1(?:\/(?:responses|chat\/completions))?\/*$/.test(url.pathname);
+  } catch { return false; }
+}
+
+export function resolveResponsesStateful(config: { baseUrl: string; responsesStateful?: boolean | undefined }): boolean {
+  if (typeof config.responsesStateful === "boolean") return config.responsesStateful;
+  return false;
+}
+
+export function resolveLlmApiProtocol(config: LlmApiEndpointConfig): ResolvedLlmApiProtocol {
+  if (
+    config.apiProtocol === "responses" ||
+    config.apiProtocol === "chat_completions" ||
+    config.apiProtocol === "gemini"
+  ) {
+    return config.apiProtocol;
+  }
+  const { path } = splitUrl(config.baseUrl.trim());
+  if (GEMINI_METHOD_SUFFIX.test(path)) return "gemini";
+  if (/\/responses\/*$/i.test(path)) return "responses";
+  if (/\/chat\/completions\/*$/i.test(path)) return "chat_completions";
+  if (isOfficialGeminiApiUrl(config.baseUrl)) return "gemini";
+  if (isKimiCodingProfile(config.baseUrl)) return "responses";
+  try {
+    const url = new URL(config.baseUrl);
+    if (url.hostname.toLowerCase() === "api.openai.com" && /^\/v1\/*$/.test(url.pathname)) {
+      return "responses";
+    }
+    if (url.hostname.toLowerCase() === "open.bigmodel.cn" && /^\/api\/v1\/*$/.test(url.pathname)) {
+      return "responses";
+    }
+  } catch {  }
+  return "chat_completions";
+}
+
+export function stripModelEndpoint(baseUrl: string): string {
+  const { path, suffix } = splitUrl(baseUrl.trim());
+  return path.replace(ENDPOINT_SUFFIX, "").replace(/\/+$/, "") + suffix;
+}
+
+function geminiRootUrl(baseUrl: string): string {
+  const stripped = stripModelEndpoint(baseUrl);
+  const { path, suffix } = splitUrl(stripped);
+  let normalizedPath = path.replace(/\/models$/i, "");
+  try {
+    const url = new URL(normalizedPath);
+    if (
+      url.hostname.toLowerCase() === "generativelanguage.googleapis.com" &&
+      (url.pathname === "" || url.pathname === "/")
+    ) {
+      normalizedPath = `${normalizedPath.replace(/\/+$/, "")}/v1beta`;
+    }
+  } catch {  }
+  return normalizedPath + suffix;
+}
+
+function appendQueryParam(suffix: string, key: string, value: string): string {
+  const hashAt = suffix.indexOf("#");
+  const queryPart = hashAt < 0 ? suffix : suffix.slice(0, hashAt);
+  const hashPart = hashAt < 0 ? "" : suffix.slice(hashAt);
+  if (queryPart) {
+    const params = new URLSearchParams(queryPart.slice(1));
+    if (params.has(key)) return suffix;
+    const sep = queryPart === "?" ? "" : "&";
+    return `${queryPart}${sep}${encodeURIComponent(key)}=${encodeURIComponent(value)}${hashPart}`;
+  }
+  return `?${encodeURIComponent(key)}=${encodeURIComponent(value)}${hashPart}`;
+}
+
+export function geminiModelEndpoint(
+  config: LlmApiEndpointConfig,
+  stream = false,
+): string {
+  if (config.rawEndpoint === true) return config.baseUrl;
+  const { path, suffix } = splitUrl(geminiRootUrl(config.baseUrl));
+  const bareModel = config.model ? normalizeGeminiModelId(config.model) : "";
+  const modelSegment = bareModel ? encodeURIComponent(bareModel) : "{model}";
+  const action = stream ? "streamGenerateContent" : "generateContent";
+  const finalSuffix = stream ? appendQueryParam(suffix, "alt", "sse") : suffix;
+  return `${path}/models/${modelSegment}:${action}${finalSuffix}`;
+}
+
+export function modelEndpoint(
+  config: LlmApiEndpointConfig,
+  protocol: ResolvedLlmApiProtocol = resolveLlmApiProtocol(config),
+): string {
+  if (config.rawEndpoint === true) return config.baseUrl;
+  if (protocol === "gemini") return geminiModelEndpoint(config, false);
+  const { path, suffix } = splitUrl(stripModelEndpoint(config.baseUrl));
+  return `${path}/${protocol === "responses" ? "responses" : "chat/completions"}${suffix}`;
+}
+
+export function providerApiEndpoint(baseUrl: string, path: string): string {
+  const base = isOfficialGeminiApiUrl(baseUrl) ? geminiRootUrl(baseUrl) : stripModelEndpoint(baseUrl);
+  const split = splitUrl(base);
+  return `${split.path}/${path.replace(/^\/+/, "")}${split.suffix}`;
+}
+
+export function normalizeImageGenApiProtocol(value: unknown): ImageGenApiProtocol | undefined {
+  if (value === "auto" || value === "openai_images" || value === "gemini") {
+    return value;
+  }
+  return undefined;
+}
+
+export function resolveImageGenApiProtocol(
+  config: ImageGenEndpointConfig,
+): ResolvedImageGenApiProtocol {
+  if (config.apiProtocol === "openai_images" || config.apiProtocol === "gemini") {
+    return config.apiProtocol;
+  }
+  const { path } = splitUrl(config.baseUrl.trim());
+  if (/\/images\/generations\/*$/i.test(path)) return "openai_images";
+  if (GEMINI_IMAGE_METHOD_SUFFIX.test(path)) return "gemini";
+  if (isOfficialGeminiApiUrl(config.baseUrl)) return "gemini";
+  return "openai_images";
+}
+
+export function resolveGeminiImageMode(config: {
+  baseUrl: string;
+  model?: string | undefined;
+}): GeminiImageMode {
+  const { path } = splitUrl(config.baseUrl.trim());
+  if (GEMINI_PREDICT_SUFFIX.test(path)) return "predict";
+  if (GEMINI_METHOD_SUFFIX.test(path)) return "generate_content";
+  const bareModel = config.model ? normalizeGeminiModelId(config.model) : "";
+  if (/^imagen-/i.test(bareModel)) return "predict";
+  return "generate_content";
+}
+
+function stripImageGenEndpoint(baseUrl: string): string {
+  const { path, suffix } = splitUrl(baseUrl.trim());
+  return path.replace(IMAGEGEN_ENDPOINT_SUFFIX, "").replace(/\/+$/, "") + suffix;
+}
+
+export function imageGenEndpoint(
+  config: ImageGenEndpointConfig,
+  protocol: ResolvedImageGenApiProtocol = resolveImageGenApiProtocol(config),
+): string {
+  if (config.rawEndpoint === true) return config.baseUrl;
+  if (protocol === "gemini") {
+    const mode = resolveGeminiImageMode(config);
+    const { path, suffix } = splitUrl(geminiRootUrl(stripImageGenEndpoint(config.baseUrl)));
+    const bareModel = config.model ? normalizeGeminiModelId(config.model) : "";
+    const modelSegment = bareModel ? encodeURIComponent(bareModel) : "{model}";
+    const action = mode === "predict" ? "predict" : "generateContent";
+    return `${path}/models/${modelSegment}:${action}${suffix}`;
+  }
+  const { path, suffix } = splitUrl(stripImageGenEndpoint(config.baseUrl));
+  return `${path}/images/generations${suffix}`;
+}
+
+export type LlmProviderApiOptions = {
+  apiProtocol?: LlmApiProtocol;
+  responsesTools?: JsonObject[];
+  responsesStateful?: boolean;
+};
+
+function isJsonValue(value: unknown): value is JsonValue {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isJsonValue);
+  return typeof value === "object" && value !== null &&
+    Object.values(value).every(isJsonValue);
+}
+
+export function normalizeLlmProviderOptions(input: unknown): LlmProviderApiOptions {
+  if (!input || typeof input !== "object") return {};
+  const raw = input as Record<string, unknown>;
+  const out: LlmProviderApiOptions = {};
+  if (
+    raw.apiProtocol === "auto" ||
+    raw.apiProtocol === "chat_completions" ||
+    raw.apiProtocol === "responses" ||
+    raw.apiProtocol === "gemini"
+  ) {
+    out.apiProtocol = raw.apiProtocol;
+  }
+  if (typeof raw.responsesStateful === "boolean") out.responsesStateful = raw.responsesStateful;
+  if (Array.isArray(raw.responsesTools)) {
+    out.responsesTools = raw.responsesTools.filter((tool): tool is JsonObject =>
+      typeof tool === "object" && tool !== null && !Array.isArray(tool) && isJsonValue(tool)
+    ).map((tool) => JSON.parse(JSON.stringify(tool)) as JsonObject);
+  }
+  return out;
+}

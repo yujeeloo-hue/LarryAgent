@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conversation stress</title>
+    <style>
+      html, body, #app { height: 100%; }
+      #app { display: flex; flex-direction: column; min-height: 0; background: #141414; }
+      #app > * { flex: 1 1 auto; min-height: 0; min-width: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      function stressReport(message) {
+        if (/ResizeObserver loop/.test(message || "")) return;
+        if (window.stress && window.stress.fail) window.stress.fail(message || "page error");
+      }
+      window.addEventListener("error", (event) => stressReport(event.message));
+      window.addEventListener("unhandledrejection", (event) => {
+        const reason = event.reason;
+        stressReport(reason instanceof Error ? reason.message : String(reason));
+      });
+    </script>
+    <script type="module" src="./src/conversation.ts"></script>
+  </body>
+</html>

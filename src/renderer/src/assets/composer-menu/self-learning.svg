@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="glass" x2=".86" y2="1">
+      <stop stop-color="#f8b4eb"/>
+      <stop offset=".56" stop-color="#da8ae4"/>
+      <stop offset="1" stop-color="#b56cd6"/>
+    </linearGradient>
+    <linearGradient id="liquid" x2=".85" y2="1">
+      <stop stop-color="#e863b8"/>
+      <stop offset=".47" stop-color="#c94aaf"/>
+      <stop offset="1" stop-color="#963cbb"/>
+    </linearGradient>
+    <path id="flask" d="M8.8 3.5h6.4v4.2c0 .75.2 1.37.58 2.02l5.35 9c.88 1.49-.17 3.28-1.9 3.28H4.77c-1.73 0-2.78-1.79-1.9-3.28l5.35-9c.38-.65.58-1.27.58-2.02Z"/>
+    <clipPath id="body"><use href="#flask"/></clipPath>
+  </defs>
+  <use href="#flask" fill="url(#glass)"/>
+  <path d="M2 15h4.3c2.6 0 3.8-1.75 6.3-1.75 2.75 0 3.65 1.75 6.4 1.75h3v8H2Z" fill="url(#liquid)" clip-path="url(#body)"/>
+  <rect x="7.25" y="1.85" width="9.5" height="3.3" rx="1.65" fill="#d76bc9"/>
+  <circle cx="9.45" cy="18" r="1.55" fill="#ffd6f0"/>
+  <circle cx="13.35" cy="15.55" r="1.05" fill="#ffebf8"/>
+</svg>
