@@ -1,0 +1,100 @@
+.app-shell-drawer {
+  --detail-header-bg: rgba(23, 25, 28, 0.72);
+}
+
+:root[data-theme="light"] .app-shell-drawer {
+  --detail-header-bg: transparent;
+}
+
+.app-shell .app-shell-drawer .dev-tools-chrome {
+  box-sizing: border-box;
+  min-height: var(--devmode-toolbar-height, 34px);
+  padding: 3px 5px;
+  gap: 4px;
+  background: var(--detail-header-bg);
+}
+
+.app-shell .app-shell-drawer .dev-tools-tabs {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.app-shell .app-shell-drawer .dev-tools-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.app-shell .app-shell-drawer .dev-tools-tab[aria-selected="false"] {
+  font-weight: 500;
+}
+
+.app-shell .app-shell-drawer .dev-tools-close {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+
+.app-shell .app-shell-drawer .fsm-pane-toolbar {
+  min-height: 34px;
+  padding: 4px 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.app-shell .app-shell-drawer .timeline-toolbar {
+  min-height: 34px;
+  padding: 4px 10px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.app-shell .app-shell-drawer .log-drawer-toolbar {
+  min-height: 34px;
+  padding: 4px 10px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.app-shell .app-shell-drawer :is(.timeline-toolbar-actions, .fsm-pane-toolbar-actions) {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.app-shell .app-shell-drawer .log-drawer-actions {
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.app-shell .app-shell-drawer :is(.timeline-status, .fsm-pane-status, .timeline-zoom-label, .fsm-zoom-label, .log-drawer-metric) {
+  font-size: 11px;
+}
+
+.app-shell .app-shell-drawer :is(.timeline-action, .timeline-zoom-btn, .fsm-pane-action, .fsm-zoom-btn) {
+  min-height: 24px;
+  border-radius: 5px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.app-shell .app-shell-drawer :is(.timeline-action, .timeline-zoom-btn, .fsm-pane-action, .fsm-zoom-btn):hover:not(:disabled) {
+  background: var(--button-ghost-hover-bg);
+  color: var(--fg);
+}
+
+.app-shell .app-shell-drawer .log-drawer-level-toggles {
+  flex-wrap: wrap;
+}
+
+.app-shell .app-shell-drawer .log-drawer-filter-input {
+  min-width: 100px;
+}

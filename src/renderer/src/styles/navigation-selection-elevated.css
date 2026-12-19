@@ -1,0 +1,47 @@
+/* Desktop navigation selection uses a translucent elevated surface in both themes.
+   Selector list must mirror ACTIVE_SELECTORS in navigation-selection.css. */
+
+:root {
+  --nav-active-bg: rgba(54, 62, 74, 0.36);
+  --nav-active-hover-bg: rgba(54, 62, 74, 0.48);
+  --nav-active-fg: #f4f7fa;
+  --nav-active-weight: 600;
+  --nav-active-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 1px 2px rgba(0, 0, 0, 0.34),
+    0 4px 10px -6px rgba(0, 0, 0, 0.42);
+  --nav-active-transition-duration: 120ms;
+}
+
+:root[data-theme="light"] {
+  --nav-active-bg: rgba(244, 247, 251, 0.62);
+  --nav-active-hover-bg: rgba(248, 250, 253, 0.78);
+  --nav-active-fg: #0f1b2a;
+  --nav-active-shadow:
+    inset 0 0 0 1px rgba(18, 52, 86, 0.1),
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    0 1px 2px rgba(18, 52, 86, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nav-active-transition-duration: 0s;
+  }
+}
+
+:is(
+    .agent-nav-item.is-active,
+    .setting-category-tab[aria-selected="true"],
+    .tools-category-tab[aria-selected="true"],
+    .coco-nav-item.active,
+    .workspace-sessions .session-row.is-viewing,
+    .file-reader-outline-link.active,
+    .side-device-row > .side-item.selected,
+    .side-sub-item.selected,
+    .session-row.active,
+    .manage-nav-rows .side-item[aria-current="page"]
+  ):hover {
+  background: var(--nav-active-hover-bg);
+}

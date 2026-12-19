@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <style>
+    @media (prefers-color-scheme: dark) { .light-edge { display: none; } }
+  </style>
+  <defs>
+    <linearGradient id="sky" x2=".14" y2="1">
+      <stop stop-color="#ebf9ff"/>
+      <stop offset=".37" stop-color="#cceeff"/>
+      <stop offset="1" stop-color="#72c6f4"/>
+    </linearGradient>
+    <linearGradient id="mountain" x2=".85" y2="1">
+      <stop stop-color="#64df69"/>
+      <stop offset=".48" stop-color="#2ac064"/>
+      <stop offset="1" stop-color="#11864d"/>
+    </linearGradient>
+    <rect id="tile" x="1.8" y="2.6" width="20.4" height="18.8" rx="4.4"/>
+    <clipPath id="bounds"><use href="#tile"/></clipPath>
+  </defs>
+  <g transform="translate(.72 .72) scale(.94)">
+    <use href="#tile" class="light-edge" fill="none" stroke="#729bb5" stroke-width="4"/>
+    <use href="#tile" fill="url(#sky)" stroke="#fff" stroke-width="2.5" paint-order="stroke fill"/>
+    <g clip-path="url(#bounds)">
+      <path d="M0 15.5 24 8.1V24H0Z" fill="#226bc0" opacity=".08"/>
+      <path d="m0 17.45 8.4-6.55q1.02-.8 1.91.18l3.67 4.02 2.3-2.43q.85-.88 1.76.02L24 18.15V24H0Z" fill="url(#mountain)"/>
+    </g>
+    <circle cx="7.15" cy="7.7" r="2.15" fill="#ff962e"/>
+  </g>
+</svg>

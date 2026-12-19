@@ -1,0 +1,734 @@
+name: Cloud Release (macOS / Windows / Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version override (optional, defaults to package.json version, e.g. 1.7.9)"
+        required: false
+        default: ""
+        type: string
+      build_mac:
+        description: "Build macOS Apple Silicon (DMG + ZIP)"
+        required: false
+        default: true
+        type: boolean
+      build_win:
+        description: "Build Windows x64 Setup (EXE)"
+        required: false
+        default: true
+        type: boolean
+      build_agentd:
+        description: "Build Linux ARM64 agentd (tar.gz)"
+        required: false
+        default: true
+        type: boolean
+      build_agentd_x64:
+        description: "Build Linux x86_64 agentd (tar.gz)"
+        required: false
+        default: true
+        type: boolean
+      build_relay:
+        description: "Build Linux Relay server (tar.gz)"
+        required: false
+        default: true
+        type: boolean
+      activate_in_cms:
+        description: "Automatically activate built versions live on larryagent.net"
+        required: false
+        default: true
+        type: boolean
+      auto_tag:
+        description: "Create git tag v<version> in the source repo after publish"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: cloud-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_REPO: yujeeloo-hue/LarryAgent-Releases
+  CMS_API_BASE: https://larryagent.net/api
+
+jobs:
+  prepare:
+    name: Prepare Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      released: ${{ steps.meta.outputs.released }}
+      desktop_tag: ${{ steps.meta.outputs.desktop_tag }}
+      agentd_tag: ${{ steps.meta.outputs.agentd_tag }}
+      relay_tag: ${{ steps.meta.outputs.relay_tag }}
+      relay_version: ${{ steps.meta.outputs.relay_version }}
+      build_mac: ${{ steps.meta.outputs.build_mac }}
+      build_win: ${{ steps.meta.outputs.build_win }}
+      build_agentd: ${{ steps.meta.outputs.build_agentd }}
+      build_agentd_x64: ${{ steps.meta.outputs.build_agentd_x64 }}
+      build_relay: ${{ steps.meta.outputs.build_relay }}
+      activate_in_cms: ${{ steps.meta.outputs.activate_in_cms }}
+      auto_tag: ${{ steps.meta.outputs.auto_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version and target platforms
+        id: meta
+        shell: bash
+        run: |
+          PKG_VER=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")
+          RAW_INPUT="${{ github.event.inputs.version }}"
+          if [ -n "$RAW_INPUT" ]; then
+            VER="${RAW_INPUT#v}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/v}"
+          else
+            VER="$PKG_VER"
+          fi
+
+          if ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid version: $VER" >&2
+            exit 1
+          fi
+
+          RELEASED=$(date -u +%Y-%m-%d)
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "released=$RELEASED" >> "$GITHUB_OUTPUT"
+          RELAY_VER=$(node -e "const fs=require('fs');const m=/export const RELAY_VERSION = \"([^\"]+)\"/.exec(fs.readFileSync('relay/src/hub.ts','utf8'));if(!m)process.exit(1);process.stdout.write(m[1]);")
+          if ! [[ "$RELAY_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid RELAY_VERSION from relay/src/hub.ts: $RELAY_VER" >&2
+            exit 1
+          fi
+          echo "desktop_tag=v$VER" >> "$GITHUB_OUTPUT"
+          echo "agentd_tag=agentd-v$VER" >> "$GITHUB_OUTPUT"
+          echo "relay_version=$RELAY_VER" >> "$GITHUB_OUTPUT"
+          echo "relay_tag=relay-v$RELAY_VER" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "build_mac=${{ github.event.inputs.build_mac }}" >> "$GITHUB_OUTPUT"
+            echo "build_win=${{ github.event.inputs.build_win }}" >> "$GITHUB_OUTPUT"
+            echo "build_agentd=${{ github.event.inputs.build_agentd }}" >> "$GITHUB_OUTPUT"
+            echo "build_agentd_x64=${{ github.event.inputs.build_agentd_x64 }}" >> "$GITHUB_OUTPUT"
+            echo "build_relay=${{ github.event.inputs.build_relay }}" >> "$GITHUB_OUTPUT"
+            echo "activate_in_cms=${{ github.event.inputs.activate_in_cms }}" >> "$GITHUB_OUTPUT"
+            echo "auto_tag=${{ github.event.inputs.auto_tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_mac=true" >> "$GITHUB_OUTPUT"
+            echo "build_win=true" >> "$GITHUB_OUTPUT"
+            echo "build_agentd=true" >> "$GITHUB_OUTPUT"
+            echo "build_agentd_x64=true" >> "$GITHUB_OUTPUT"
+            echo "build_relay=true" >> "$GITHUB_OUTPUT"
+            echo "activate_in_cms=true" >> "$GITHUB_OUTPUT"
+            echo "auto_tag=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "Prepared release v$VER ($RELEASED)"
+
+  build-mac:
+    name: Build macOS (Apple Silicon)
+    needs: prepare
+    if: needs.prepare.outputs.build_mac == 'true'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Check Xcode and macOS SDK
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-version
+
+      - name: Install dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix relay/web ci --no-audit --no-fund
+          npm --prefix relay ci --no-audit --no-fund
+
+      - name: Sync version into package.json
+        env:
+          BUILD_VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version=process.env.BUILD_VER;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+
+      - name: Build macOS DMG and ZIP
+        env:
+          # macOS arm64 runners default V8 old-space to ~2 GB, which Vite's renderer build exceeds.
+          NODE_OPTIONS: --max-old-space-size=4096
+          # Unsigned by default; add CSC_LINK / CSC_KEY_PASSWORD / APPLE_API_KEY secrets later to enable signing + notarization.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: npm run dist:mac
+
+      - name: Collect macOS artifacts and checksums
+        run: |
+          VER="${{ needs.prepare.outputs.version }}"
+          DMG="release/Larry-Agent-${VER}-mac-arm64.dmg"
+          ZIP="release/Larry-Agent-${VER}-mac-arm64.zip"
+          test -f "$DMG" || { ls -la release/; echo "Missing $DMG" >&2; exit 1; }
+          mkdir -p artifacts/mac
+          cp "$DMG" artifacts/mac/
+          DMG_SHA=$(shasum -a 256 "$DMG" | awk '{print $1}')
+          DMG_BYTES=$(stat -f%z "$DMG")
+          echo "${DMG_SHA}  $(basename "$DMG")" > "artifacts/mac/$(basename "$DMG").sha256"
+
+          ZIP_FILE=""
+          ZIP_SHA=""
+          if [ -f "$ZIP" ]; then
+            cp "$ZIP" artifacts/mac/
+            ZIP_FILE=$(basename "$ZIP")
+            ZIP_SHA=$(shasum -a 256 "$ZIP" | awk '{print $1}')
+            echo "${ZIP_SHA}  ${ZIP_FILE}" > "artifacts/mac/${ZIP_FILE}.sha256"
+          fi
+
+          DMG_FILE=$(basename "$DMG") \
+          DMG_SHA="$DMG_SHA" \
+          DMG_BYTES="$DMG_BYTES" \
+          ZIP_FILE="$ZIP_FILE" \
+          ZIP_SHA="$ZIP_SHA" \
+          node -e "
+            const fs = require('fs');
+            const ver = '${{ needs.prepare.outputs.version }}';
+            const tag = '${{ needs.prepare.outputs.desktop_tag }}';
+            const repo = process.env.RELEASE_REPO;
+            const bytes = Number(process.env.DMG_BYTES);
+            const meta = {
+              platform: 'mac',
+              version: ver,
+              released: '${{ needs.prepare.outputs.released }}',
+              arch: 'Apple Silicon',
+              file: process.env.DMG_FILE,
+              kind: 'DMG',
+              size: '≈ ' + Math.round(bytes / 1024 / 1024) + ' MB',
+              sizeBytes: bytes,
+              sha256: process.env.DMG_SHA,
+              url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + process.env.DMG_FILE,
+              releaseTag: tag,
+            };
+            if (process.env.ZIP_FILE) {
+              meta.zipFile = process.env.ZIP_FILE;
+              meta.zipSha256 = process.env.ZIP_SHA;
+              meta.zipUrl = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + process.env.ZIP_FILE;
+            }
+            fs.writeFileSync('artifacts/mac/meta.json', JSON.stringify(meta, null, 2) + '\n');
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-mac
+          path: artifacts/mac/
+          retention-days: 7
+
+  build-win:
+    name: Build Windows (x64 Setup)
+    needs: prepare
+    if: needs.prepare.outputs.build_win == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix relay/web ci --no-audit --no-fund
+          npm --prefix relay ci --no-audit --no-fund
+
+      - name: Sync version into package.json
+        shell: pwsh
+        env:
+          BUILD_VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json","utf8"));p.version=process.env.BUILD_VER;fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
+
+      - name: Build Windows Setup EXE
+        shell: pwsh
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          # Unsigned by default; add WIN_CSC_LINK / WIN_CSC_KEY_PASSWORD secrets later for Windows code signing.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.WIN_CSC_LINK != '' && 'true' || 'false' }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: npm run dist:win
+
+      - name: Collect Windows artifacts and checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $exe = "release/Larry-Agent-$ver-win-x64-setup.exe"
+          if (-not (Test-Path $exe)) {
+            Get-ChildItem release/
+            throw "Missing $exe"
+          }
+          New-Item -ItemType Directory -Force -Path artifacts/win | Out-Null
+          Copy-Item $exe artifacts/win/
+          $file = Split-Path -Leaf $exe
+          $sha = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          $bytes = (Get-Item $exe).Length
+          "$sha  $file" | Set-Content -NoNewline -Path "artifacts/win/$file.sha256"
+          "`n" | Add-Content -NoNewline -Path "artifacts/win/$file.sha256"
+
+          $env:WIN_FILE = $file
+          $env:WIN_SHA = $sha
+          $env:WIN_BYTES = "$bytes"
+          node -e "
+            const fs = require('fs');
+            const ver = '${{ needs.prepare.outputs.version }}';
+            const tag = '${{ needs.prepare.outputs.desktop_tag }}';
+            const repo = process.env.RELEASE_REPO;
+            const bytes = Number(process.env.WIN_BYTES);
+            const meta = {
+              platform: 'win',
+              version: ver,
+              released: '${{ needs.prepare.outputs.released }}',
+              arch: 'x64',
+              file: process.env.WIN_FILE,
+              kind: 'Setup',
+              size: '≈ ' + Math.round(bytes / 1024 / 1024) + ' MB',
+              sizeBytes: bytes,
+              sha256: process.env.WIN_SHA,
+              url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + process.env.WIN_FILE,
+              releaseTag: tag,
+            };
+            fs.writeFileSync('artifacts/win/meta.json', JSON.stringify(meta, null, 2) + '\n');
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-win
+          path: artifacts/win/
+          retention-days: 7
+
+  build-agentd:
+    name: Build Linux agentd (ARM64)
+    needs: prepare
+    if: needs.prepare.outputs.build_agentd == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (skip Electron binary download)
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm ci --no-audit --no-fund
+
+      - name: Sync version into package.json
+        env:
+          BUILD_VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version=process.env.BUILD_VER;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+
+      - name: Build agentd linux-arm64 tarball
+        env:
+          JELLYBOT_AGENTD_ARCH: linux-arm64
+        run: node build-agentd.mjs
+
+      - name: Collect agentd artifact and metadata
+        run: |
+          VER="${{ needs.prepare.outputs.version }}"
+          TARBALL="dist/agentd/jellybot-agentd-${VER}-linux-arm64.tar.gz"
+          test -f "$TARBALL" || { ls -la dist/agentd/; echo "Missing $TARBALL" >&2; exit 1; }
+          mkdir -p artifacts/agentd
+          cp "$TARBALL" artifacts/agentd/
+          cp "${TARBALL}.sha256" artifacts/agentd/
+          SHA=$(awk '{print $1}' "${TARBALL}.sha256")
+          BYTES=$(stat -c%s "$TARBALL")
+
+          AGENTD_FILE=$(basename "$TARBALL") \
+          AGENTD_SHA="$SHA" \
+          AGENTD_BYTES="$BYTES" \
+          node -e "
+            const fs = require('fs');
+            const ver = '${{ needs.prepare.outputs.version }}';
+            const tag = '${{ needs.prepare.outputs.agentd_tag }}';
+            const repo = process.env.RELEASE_REPO;
+            const bytes = Number(process.env.AGENTD_BYTES);
+            const meta = {
+              platform: 'agentd',
+              version: ver,
+              released: '${{ needs.prepare.outputs.released }}',
+              arch: 'linux-arm64',
+              file: process.env.AGENTD_FILE,
+              kind: 'tar.gz',
+              size: '≈ ' + Math.round(bytes / 1024 / 1024) + ' MB',
+              sizeBytes: bytes,
+              sha256: process.env.AGENTD_SHA,
+              url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + process.env.AGENTD_FILE,
+              releaseTag: tag,
+            };
+            fs.writeFileSync('artifacts/agentd/meta.json', JSON.stringify(meta, null, 2) + '\n');
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-agentd
+          path: artifacts/agentd/
+          retention-days: 7
+
+  build-agentd-x64:
+    name: Build Linux agentd (x86_64)
+    needs: prepare
+    if: needs.prepare.outputs.build_agentd_x64 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (skip Electron binary download)
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm ci --no-audit --no-fund
+
+      - name: Sync version into package.json
+        env:
+          BUILD_VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version=process.env.BUILD_VER;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+
+      - name: Build agentd linux-x64 tarball
+        env:
+          JELLYBOT_AGENTD_ARCH: linux-x64
+        run: node build-agentd.mjs
+
+      - name: Collect agentd x64 artifact and metadata
+        run: |
+          VER="${{ needs.prepare.outputs.version }}"
+          TARBALL="dist/agentd/jellybot-agentd-${VER}-linux-x64.tar.gz"
+          test -f "$TARBALL" || { ls -la dist/agentd/; echo "Missing $TARBALL" >&2; exit 1; }
+          mkdir -p artifacts/agentd-x64
+          cp "$TARBALL" artifacts/agentd-x64/
+          cp "${TARBALL}.sha256" artifacts/agentd-x64/
+          SHA=$(awk '{print $1}' "${TARBALL}.sha256")
+          BYTES=$(stat -c%s "$TARBALL")
+
+          AGENTD_FILE=$(basename "$TARBALL") \
+          AGENTD_SHA="$SHA" \
+          AGENTD_BYTES="$BYTES" \
+          node -e "
+            const fs = require('fs');
+            const ver = '${{ needs.prepare.outputs.version }}';
+            const tag = '${{ needs.prepare.outputs.agentd_tag }}';
+            const repo = process.env.RELEASE_REPO;
+            const bytes = Number(process.env.AGENTD_BYTES);
+            const meta = {
+              platform: 'agentd-x64',
+              version: ver,
+              released: '${{ needs.prepare.outputs.released }}',
+              arch: 'linux-x64',
+              file: process.env.AGENTD_FILE,
+              kind: 'tar.gz',
+              size: '≈ ' + Math.round(bytes / 1024 / 1024) + ' MB',
+              sizeBytes: bytes,
+              sha256: process.env.AGENTD_SHA,
+              url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + process.env.AGENTD_FILE,
+              releaseTag: tag,
+            };
+            fs.writeFileSync('artifacts/agentd-x64/meta.json', JSON.stringify(meta, null, 2) + '\n');
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-agentd-x64
+          path: artifacts/agentd-x64/
+          retention-days: 7
+
+  build-relay:
+    name: Build Linux Relay Server
+    needs: prepare
+    if: needs.prepare.outputs.build_relay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Relay server and web console
+        run: node build-relay.mjs
+
+      - name: Package self-contained Relay tarball
+        run: |
+          VER="${{ needs.prepare.outputs.relay_version }}"
+          STAGE="jellybot-relay-${VER}"
+          STAGE_DIR="dist/relay/${STAGE}"
+          rm -rf dist/relay
+          mkdir -p "$STAGE_DIR"
+          cp -a resources/relay-server/dist "$STAGE_DIR/"
+          cp -a resources/relay-server/public "$STAGE_DIR/"
+          cp resources/relay-server/package.json "$STAGE_DIR/"
+          cp resources/relay-server/package-lock.json "$STAGE_DIR/"
+          cp relay/install.sh "$STAGE_DIR/install.sh"
+          chmod 0755 "$STAGE_DIR/install.sh"
+          cp relay/jellybot-relay.service "$STAGE_DIR/jellybot-relay.service"
+          printf '%s\n' "$VER" > "$STAGE_DIR/VERSION"
+          npm --prefix "$STAGE_DIR" ci --omit=dev --no-audit --no-fund
+
+          mkdir -p artifacts/relay
+          TARBALL="artifacts/relay/${STAGE}.tar.gz"
+          tar -czf "$TARBALL" --owner=0 --group=0 -C dist/relay "$STAGE"
+          SHA=$(sha256sum "$TARBALL" | awk '{print $1}')
+          BYTES=$(stat -c%s "$TARBALL")
+          echo "${SHA}  ${STAGE}.tar.gz" > "${TARBALL}.sha256"
+
+          RELAY_FILE="${STAGE}.tar.gz" \
+          RELAY_SHA="$SHA" \
+          RELAY_BYTES="$BYTES" \
+          node -e "
+            const fs = require('fs');
+            const ver = '${{ needs.prepare.outputs.relay_version }}';
+            const tag = '${{ needs.prepare.outputs.relay_tag }}';
+            const repo = process.env.RELEASE_REPO;
+            const bytes = Number(process.env.RELAY_BYTES);
+            const mb = bytes / 1024 / 1024;
+            const sizeLabel = mb >= 10 ? ('≈ ' + Math.round(mb) + ' MB') : ('≈ ' + Number(mb.toFixed(1)) + ' MB');
+            const meta = {
+              platform: 'relay',
+              version: ver,
+              released: '${{ needs.prepare.outputs.released }}',
+              arch: 'linux x64 / arm64',
+              file: process.env.RELAY_FILE,
+              kind: 'tar.gz',
+              size: sizeLabel,
+              sizeBytes: bytes,
+              sha256: process.env.RELAY_SHA,
+              url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + process.env.RELAY_FILE,
+              releaseTag: tag,
+            };
+            fs.writeFileSync('artifacts/relay/meta.json', JSON.stringify(meta, null, 2) + '\n');
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-relay
+          path: artifacts/relay/
+          retention-days: 7
+
+  publish:
+    name: Publish to GitHub Releases & Sync CMS
+    needs: [prepare, build-mac, build-win, build-agentd, build-agentd-x64, build-relay]
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+
+      - name: Upload releases to yujeeloo-hue/LarryAgent-Releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Missing RELEASE_REPO_TOKEN secret (Fine-grained PAT with Contents: Read & Write on $RELEASE_REPO)." >&2
+            exit 1
+          fi
+
+          ensure_release() {
+            local TAG="$1"
+            local TITLE="$2"
+            if ! gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+              gh release create "$TAG" --repo "$RELEASE_REPO" --title "$TITLE" --notes "Automated cloud build for $TITLE."
+            fi
+          }
+
+          VER="${{ needs.prepare.outputs.version }}"
+
+          # 1. Desktop release (macOS + Windows)
+          DESKTOP_FILES=()
+          : > desktop-SHA256SUMS.txt
+          for DIR in all-artifacts/dist-mac all-artifacts/dist-win; do
+            if [ -d "$DIR" ]; then
+              for F in "$DIR"/*; do
+                BASE=$(basename "$F")
+                if [ "$BASE" = "meta.json" ]; then continue; fi
+                if [[ "$BASE" == *.sha256 ]]; then
+                  cat "$F" >> desktop-SHA256SUMS.txt
+                else
+                  DESKTOP_FILES+=("$F")
+                fi
+              done
+            fi
+          done
+          if [ "${#DESKTOP_FILES[@]}" -gt 0 ]; then
+            ensure_release "${{ needs.prepare.outputs.desktop_tag }}" "Larry Agent v${VER}"
+            cp desktop-SHA256SUMS.txt SHA256SUMS.txt
+            gh release upload "${{ needs.prepare.outputs.desktop_tag }}" --repo "$RELEASE_REPO" --clobber "${DESKTOP_FILES[@]}" SHA256SUMS.txt
+          fi
+
+          # 2. Linux agentd release (ARM64 + x86_64)
+          AGENTD_FILES=()
+          for DIR in all-artifacts/dist-agentd all-artifacts/dist-agentd-x64; do
+            if [ -d "$DIR" ]; then
+              for F in "$DIR"/*; do
+                [ "$(basename "$F")" = "meta.json" ] && continue
+                AGENTD_FILES+=("$F")
+              done
+            fi
+          done
+          if [ "${#AGENTD_FILES[@]}" -gt 0 ]; then
+            ensure_release "${{ needs.prepare.outputs.agentd_tag }}" "Larry Agent agentd v${VER}"
+            gh release upload "${{ needs.prepare.outputs.agentd_tag }}" --repo "$RELEASE_REPO" --clobber "${AGENTD_FILES[@]}"
+          fi
+
+          # 3. Linux Relay release
+          if [ -d all-artifacts/dist-relay ]; then
+            RELAY_VER="${{ needs.prepare.outputs.relay_version }}"
+            ensure_release "${{ needs.prepare.outputs.relay_tag }}" "Larry Agent Relay v${RELAY_VER}"
+            RELAY_FILES=()
+            for F in all-artifacts/dist-relay/*; do
+              [ "$(basename "$F")" = "meta.json" ] && continue
+              RELAY_FILES+=("$F")
+            done
+            gh release upload "${{ needs.prepare.outputs.relay_tag }}" --repo "$RELEASE_REPO" --clobber "${RELAY_FILES[@]}"
+          fi
+
+      - name: Push built installers to Larry Agent Admin CMS
+        env:
+          CMS_API_KEY: ${{ secrets.CMS_API_KEY }}
+          ACTIVATE_IN_CMS: ${{ needs.prepare.outputs.activate_in_cms }}
+          BUILD_VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          if [ -z "$CMS_API_KEY" ]; then
+            echo "Missing CMS_API_KEY secret (generate in https://larryagent.net/admin/ -> Agent HTTP API)." >&2
+            exit 1
+          fi
+          node <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          (async () => {
+            const items = [];
+            for (const sub of ['dist-mac', 'dist-win', 'dist-agentd', 'dist-agentd-x64', 'dist-relay']) {
+              const p = path.join('all-artifacts', sub, 'meta.json');
+              if (fs.existsSync(p)) items.push(JSON.parse(fs.readFileSync(p, 'utf8')));
+            }
+            if (items.length === 0) {
+              console.log('No platform artifacts built; skipping CMS push.');
+              return;
+            }
+            const activate = process.env.ACTIVATE_IN_CMS === 'true';
+            const res = await fetch(process.env.CMS_API_BASE + '/v1/downloads/bulk', {
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + process.env.CMS_API_KEY,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ activate, items }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              console.error('CMS sync failed:', res.status, JSON.stringify(data));
+              process.exit(1);
+            }
+            console.log('CMS sync succeeded:', JSON.stringify({ count: data.count, activate }));
+
+            const rows = items.map(
+              i => `| ${i.platform} | v${i.version} | \`${i.file}\` | ${i.size} | \`${i.sha256.slice(0, 12)}…\` | [Download](${i.url}) |`,
+            );
+            const summary = [
+              `## Cloud Release v${process.env.BUILD_VER} Published`,
+              '',
+              `- **CMS Activate**: ${activate ? 'Live immediately' : 'Saved as draft'}`,
+              '',
+              '| Platform | Version | File | Size | SHA256 | URL |',
+              '| --- | --- | --- | --- | --- | --- |',
+              ...rows,
+              '',
+            ].join('\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+          })().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+      - name: Auto-draft changelog with LLM (Admin → Settings → LLM Provider)
+        continue-on-error: true
+        env:
+          CMS_API_KEY: ${{ secrets.CMS_API_KEY }}
+          BUILD_VER: ${{ needs.prepare.outputs.version }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          node <<'EOF'
+          (async () => {
+            const res = await fetch(process.env.CMS_API_BASE + '/v1/changelog/generate', {
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + process.env.CMS_API_KEY,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ version: process.env.BUILD_VER, to: process.env.BUILD_SHA, save: true, auto: true }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              console.error('Changelog auto-draft failed:', res.status, JSON.stringify(data));
+              process.exit(1);
+            }
+            if (data.skipped) {
+              console.log('Changelog auto-draft skipped:', data.reason);
+              return;
+            }
+            const items = (data.groups || []).reduce((n, g) => n + g.changes.length, 0);
+            console.log(`Drafted changelog v${data.version}: ${items} items from ${data.commitCount} commits (${data.from}...${data.to}, ${data.model}).`);
+          })().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+      - name: Create git tag in source repository
+        if: needs.prepare.outputs.auto_tag == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.prepare.outputs.desktop_tag }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          if gh api "repos/${{ github.repository }}/git/ref/tags/${TAG_NAME}" >/dev/null 2>&1; then
+            echo "Tag ${TAG_NAME} already exists; skipping."
+          else
+            gh api "repos/${{ github.repository }}/git/refs" \
+              -f ref="refs/tags/${TAG_NAME}" \
+              -f sha="${TARGET_SHA}" >/dev/null
+            echo "Created tag ${TAG_NAME} at ${TARGET_SHA}."
+          fi
