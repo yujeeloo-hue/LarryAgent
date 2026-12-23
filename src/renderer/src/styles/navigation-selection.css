@@ -1,0 +1,60 @@
+/* Default values keep lower specificity when entry points are merged into one stylesheet. */
+:where(:root) {
+  --nav-item-height: 39px;
+  --nav-item-line-height: 18px;
+  --nav-item-padding-block: 9px;
+  --nav-item-padding-inline: 11px;
+  --nav-item-radius: 7px;
+  --nav-active-bg: rgba(var(--accent-rgb), 0.12);
+  --nav-active-fg: var(--accent);
+  --nav-active-weight: 500;
+}
+
+/* Zero-specificity base geometry so mobile touch-target and flush-radius rules override cleanly. */
+:where(
+  .agent-nav-item,
+  .setting-category-tab,
+  .tools-category-tab,
+  .coco-nav-item,
+  .workspace-sessions .session-row,
+  .file-reader-outline-link,
+  .side-device-row > .side-item,
+  .side-sub-item,
+  .session-row,
+  .manage-nav-rows .side-item
+) {
+  position: relative;
+  min-height: var(--nav-item-height);
+  line-height: var(--nav-item-line-height);
+  border-radius: var(--nav-item-radius);
+  transition:
+    background-color var(--nav-active-transition-duration, 0s) ease,
+    box-shadow var(--nav-active-transition-duration, 0s) ease,
+    color var(--nav-active-transition-duration, 0s) ease;
+}
+
+:is(
+  .agent-nav-item.is-active,
+  .setting-category-tab[aria-selected="true"],
+  .tools-category-tab[aria-selected="true"],
+  .coco-nav-item.active,
+  .workspace-sessions .session-row.is-viewing,
+  .file-reader-outline-link.active,
+  .side-device-row > .side-item.selected,
+  .side-sub-item.selected,
+  .session-row.active,
+  .manage-nav-rows .side-item[aria-current="page"]
+) {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-fg);
+  font-weight: var(--nav-active-weight);
+  box-shadow: var(--nav-active-shadow, none);
+}
+
+:is(.agent-nav-item.is-active, .workspace-sessions .session-row.is-viewing)
+  :is(.agent-nav-icon, .agent-nav-label, .session-leading, .session-title),
+.side-device-row > .side-item.selected .name,
+.side-sub-item.selected :is(.name, svg),
+.session-row.active .session-title {
+  color: var(--nav-active-fg);
+}

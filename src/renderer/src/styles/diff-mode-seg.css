@@ -1,0 +1,52 @@
+/*
+ * Diff layout segmented control (Unified / Split), shared by the Summary Changes
+ * tab and the detached Changes / Git History windows.
+ */
+.tp-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 1px 2px;
+  border-radius: 7px;
+  border: 1px solid rgba(var(--tint-rgb), 0.1);
+  background: rgba(var(--tint-rgb), 0.03);
+  gap: 2px;
+}
+
+.tp-seg-btn {
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  height: 20px;
+  padding: 0 8px;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.tp-seg-btn.is-on {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-fg);
+  font-weight: 600;
+  box-shadow: var(--nav-active-shadow);
+}
+
+.tp-seg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .tp-seg-btn:hover:not(:disabled) {
+    color: var(--fg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-seg-btn {
+    transition: none;
+  }
+}

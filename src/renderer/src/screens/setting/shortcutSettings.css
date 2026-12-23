@@ -1,0 +1,153 @@
+[data-card="shortcuts"] > .setting-card-body {
+  padding-block: 3px;
+}
+
+.setting-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding-block: 5px;
+}
+
+.setting-shortcut-row + .setting-shortcut-row {
+  border-top: 1px solid var(--border);
+}
+
+.shortcut-platform-hint {
+  padding-inline-end: 6px;
+}
+
+.shortcut-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 63px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.shortcut-caps {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shortcut-edit-label {
+  font-size: 12px;
+}
+
+/* Key cap: flat face, one border colour on all four edges (the bottom is only thicker). */
+.shortcut-cap {
+  --shortcut-cap-face: rgba(255, 255, 255, 0.12);
+  --shortcut-cap-border: rgba(255, 255, 255, 0.17);
+  --shortcut-cap-legend: #e2e7ec;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-width: 27px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--shortcut-cap-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--shortcut-cap-face);
+  color: var(--shortcut-cap-legend);
+  font: 600 12px / 1 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+:root[data-theme="light"] .shortcut-cap {
+  --shortcut-cap-face: #ffffff;
+  --shortcut-cap-border: #bcc7d4;
+  --shortcut-cap-legend: #26313c;
+}
+
+.shortcut-edit:hover .shortcut-cap:not(.is-empty) {
+  filter: brightness(1.07);
+}
+
+.shortcut-edit:active .shortcut-cap:not(.is-empty) {
+  transform: translateY(0.5px);
+}
+
+.shortcut-cap.is-empty {
+  --shortcut-cap-face: transparent;
+  --shortcut-cap-border: rgba(255, 255, 255, 0.2);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-style: dashed;
+  border-bottom-width: 1px;
+  color: var(--fg-dim);
+  font: 400 12px / 1 var(--font-ui);
+  letter-spacing: 0;
+}
+
+:root[data-theme="light"] .shortcut-cap.is-empty {
+  --shortcut-cap-face: transparent;
+  --shortcut-cap-border: #cbd5e1;
+}
+
+.shortcut-dialog {
+  width: min(380px, calc(100% - 32px));
+  gap: 10px;
+  color: var(--fg);
+}
+
+.shortcut-dialog:not([open]) {
+  display: none;
+}
+
+.shortcut-dialog::backdrop {
+  background: var(--scrim);
+}
+
+.shortcut-dialog-binding,
+.shortcut-capture-help {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.shortcut-capture-help.is-error {
+  color: var(--danger-text, var(--button-danger-fg));
+}
+
+.shortcut-capture {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(var(--tint-rgb), 0.05);
+  color: var(--fg-muted);
+}
+
+.shortcut-capture:focus {
+  outline: none;
+  color: var(--fg);
+}
+
+.shortcut-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.shortcut-dialog-actions > .setting-btn-ghost {
+  margin-inline-end: auto;
+}
+
+.shortcut-dialog-actions > [hidden] {
+  display: none;
+}

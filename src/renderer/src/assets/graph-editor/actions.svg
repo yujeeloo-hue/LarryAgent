@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="actions-runner-base" x1=".1" y1="0" x2=".95" y2="1">
+      <stop stop-color="#ffcb52"/>
+      <stop offset=".52" stop-color="#ff7087"/>
+      <stop offset="1" stop-color="#e92ddb"/>
+    </linearGradient>
+    <linearGradient id="actions-runner-depth" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f56199"/>
+      <stop offset="1" stop-color="#ca28d6"/>
+    </linearGradient>
+    <mask id="actions-runner-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <path d="M10.4 13.7 L5.0 21.1" fill="none" stroke="white" stroke-width="3.25" stroke-linecap="round"/>
+      <path d="M8.6 12.9 L11.5 14.1" fill="none" stroke="black" stroke-width="5.9" stroke-linecap="round"/>
+      <circle cx="16.0" cy="4.35" r="2.85" fill="white"/>
+      <path d="M10.5 7.7 L14.7 8.2 L12.0 14.3 L8.3 12.9 Z" fill="white" stroke="white" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M11.6 8.3 L8.4 8.3 L6.0 11.1" fill="none" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M14.2 8.8 L16.8 11.8 L20.0 10.7" fill="none" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M9.8 13.2 L15.7 15.5 L13.7 19.7" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g mask="url(#actions-runner-mask)">
+    <rect width="24" height="24" fill="url(#actions-runner-base)"/>
+    <path d="M0 15.2 24 7.8V24H0Z" fill="url(#actions-runner-depth)" opacity=".48"/>
+  </g>
+</svg>
