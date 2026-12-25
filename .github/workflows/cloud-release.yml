@@ -771,7 +771,6 @@ jobs:
 
       - name: Create git tag in origin repository
         if: needs.prepare.outputs.auto_tag == 'true' && github.event_name == 'workflow_dispatch'
-        continue-on-error: true
         env:
           ORIGIN_REPO: ${{ vars.ORIGIN_REPO }}
           GH_TOKEN: ${{ secrets.ORIGIN_REPO_TOKEN }}
@@ -809,10 +808,46 @@ jobs:
             }
           }
 
+          function parseGhError(err) {
+            let apiMsg = '';
+            let status = '';
+            const stdout = String(err.stdout || '').trim();
+            const stderr = String(err.stderr || '').trim();
+            if (stdout) {
+              try {
+                const parsed = JSON.parse(stdout);
+                if (parsed && typeof parsed.message === 'string') apiMsg = parsed.message;
+                if (parsed && parsed.status) status = String(parsed.status);
+              } catch {
+                // Ignore non-JSON stdout
+              }
+            }
+            if (!status) {
+              const m = /\bHTTP\s+(\d{3})\b/i.exec(stderr) || /\b(\d{3})\b/.exec(stderr);
+              if (m) status = m[1];
+            }
+            const detail = apiMsg || stderr || String(err.message || err);
+            return { status, detail: detail.replace(/\s+/g, ' ').trim() };
+          }
+
           function appendSummary(line) {
             if (process.env.GITHUB_STEP_SUMMARY) {
               appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
             }
+          }
+
+          function readRepoFile(repo, fileObj) {
+            if (!fileObj) return null;
+            if (fileObj.content) {
+              return Buffer.from(fileObj.content, 'base64').toString('utf8');
+            }
+            if (fileObj.sha) {
+              const blob = ghApi(`repos/${repo}/git/blobs/${encodeURIComponent(fileObj.sha)}`);
+              if (blob && blob.content) {
+                return Buffer.from(blob.content, 'base64').toString('utf8');
+              }
+            }
+            return null;
           }
 
           function updateJsonVersion(rawText, nextVersion, updateLockRootPackage) {
@@ -848,95 +883,119 @@ jobs:
             console.log('ORIGIN_REPO matches snapshot repository; skipping duplicate tag.');
             process.exit(0);
           }
-          if (ghApiOptional(`repos/${originRepo}/git/ref/tags/${encodeURIComponent(tagName)}`)) {
-            console.log(`Tag ${tagName} already exists in ${originRepo}; skipping.`);
-            process.exit(0);
-          }
 
-          const snapshotCommit = ghApi(`repos/${snapshotRepo}/commits/${snapshotSha}`, { token: snapshotToken });
-          const snapshotAt = snapshotCommit.commit.committer.date;
-          const originCommits = ghApi(`repos/${originRepo}/commits?until=${encodeURIComponent(snapshotAt)}&per_page=1`);
-          const originSha = originCommits && originCommits[0] && originCommits[0].sha;
-          if (!originSha) {
-            console.log(`::warning::Could not resolve a commit in ${originRepo} at or before ${snapshotAt}.`);
-            process.exit(0);
-          }
+          try {
+            if (ghApiOptional(`repos/${originRepo}/git/ref/tags/${encodeURIComponent(tagName)}`)) {
+              console.log(`Tag ${tagName} already exists in ${originRepo}; skipping.`);
+              process.exit(0);
+            }
 
-          const repoMeta = ghApi(`repos/${originRepo}`);
-          const defaultBranch = repoMeta.default_branch || 'main';
-          const headRef = ghApi(`repos/${originRepo}/git/ref/heads/${encodeURIComponent(defaultBranch)}`);
-          const originHeadSha = headRef.object.sha;
-
-          const pkgFile = ghApi(`repos/${originRepo}/contents/package.json?ref=${originSha}`);
-          const pkgRaw = Buffer.from(pkgFile.content, 'base64').toString('utf8');
-          const { prevVersion: originPkgVer, text: nextPkgRaw } = updateJsonVersion(pkgRaw, buildVer, false);
-
-          let tagTargetSha = originSha;
-          if (originPkgVer !== buildVer) {
-            if (originSha !== originHeadSha) {
-              const msg = `Origin ${defaultBranch} (${originHeadSha.slice(0, 8)}) moved ahead of snapshot commit (${originSha.slice(0, 8)}); skipping automatic version bump (${originPkgVer} -> ${buildVer}). Please bump package.json manually.`;
+            const repoMeta = ghApi(`repos/${originRepo}`);
+            const defaultBranch = repoMeta.default_branch || 'main';
+            const snapshotCommit = ghApi(`repos/${snapshotRepo}/commits/${snapshotSha}`, { token: snapshotToken });
+            const snapshotAt = snapshotCommit.commit.committer.date;
+            const originCommits = ghApi(
+              `repos/${originRepo}/commits?sha=${encodeURIComponent(defaultBranch)}&until=${encodeURIComponent(snapshotAt)}&per_page=1`,
+            );
+            const originSha = originCommits && originCommits[0] && originCommits[0].sha;
+            if (!originSha) {
+              const msg = `Could not resolve a commit in ${originRepo} (${defaultBranch}) at or before ${snapshotAt}.`;
               console.log(`::warning::${msg}`);
               appendSummary(`- **Origin Tag**: ${msg}`);
-            } else {
-              const treeEntries = [];
-              const pkgBlob = ghApi(`repos/${originRepo}/git/blobs`, {
-                method: 'POST',
-                body: { content: nextPkgRaw, encoding: 'utf-8' },
-              });
-              treeEntries.push({ path: 'package.json', mode: '100644', type: 'blob', sha: pkgBlob.sha });
-
-              const lockFile = ghApiOptional(`repos/${originRepo}/contents/package-lock.json?ref=${originHeadSha}`);
-              if (lockFile && lockFile.content) {
-                const lockRaw = Buffer.from(lockFile.content, 'base64').toString('utf8');
-                const { text: nextLockRaw } = updateJsonVersion(lockRaw, buildVer, true);
-                const lockBlob = ghApi(`repos/${originRepo}/git/blobs`, {
-                  method: 'POST',
-                  body: { content: nextLockRaw, encoding: 'utf-8' },
-                });
-                treeEntries.push({ path: 'package-lock.json', mode: '100644', type: 'blob', sha: lockBlob.sha });
-              }
-
-              const baseCommit = ghApi(`repos/${originRepo}/git/commits/${originHeadSha}`);
-              const newTree = ghApi(`repos/${originRepo}/git/trees`, {
-                method: 'POST',
-                body: { base_tree: baseCommit.tree.sha, tree: treeEntries },
-              });
-              const bumpCommit = ghApi(`repos/${originRepo}/git/commits`, {
-                method: 'POST',
-                body: {
-                  message: `chore(release): bump version to v${buildVer}\n`,
-                  tree: newTree.sha,
-                  parents: [originHeadSha],
-                },
-              });
-              ghApi(`repos/${originRepo}/git/refs/heads/${encodeURIComponent(defaultBranch)}`, {
-                method: 'PATCH',
-                body: { sha: bumpCommit.sha, force: false },
-              });
-              tagTargetSha = bumpCommit.sha;
-              const bumpMsg = `Bumped ${originRepo} (${defaultBranch}) package.json from ${originPkgVer} to ${buildVer} at ${bumpCommit.sha.slice(0, 8)}.`;
-              console.log(bumpMsg);
-              appendSummary(`- **Origin Version Bump**: ${bumpMsg}`);
+              process.exit(0);
             }
-          }
 
-          const tagObj = ghApi(`repos/${originRepo}/git/tags`, {
-            method: 'POST',
-            body: {
-              tag: tagName,
-              message: `Larry Agent ${tagName}\n`,
-              object: tagTargetSha,
-              type: 'commit',
-            },
-          });
-          ghApi(`repos/${originRepo}/git/refs`, {
-            method: 'POST',
-            body: {
-              ref: `refs/tags/${tagName}`,
-              sha: tagObj.sha,
-            },
-          });
-          const doneMsg = `Created annotated tag ${tagName} at ${tagTargetSha.slice(0, 8)} in ${originRepo}.`;
-          console.log(doneMsg);
-          appendSummary(`- **Origin Tag**: ${doneMsg}`);
+            const headRef = ghApi(`repos/${originRepo}/git/ref/heads/${encodeURIComponent(defaultBranch)}`);
+            const originHeadSha = headRef.object.sha;
+
+            const pkgFile = ghApi(`repos/${originRepo}/contents/package.json?ref=${originSha}`);
+            const pkgRaw = readRepoFile(originRepo, pkgFile);
+            if (!pkgRaw) {
+              throw new Error(`Unable to read package.json at ${originSha.slice(0, 8)} in ${originRepo}`);
+            }
+            const { prevVersion: originPkgVer, text: nextPkgRaw } = updateJsonVersion(pkgRaw, buildVer, false);
+
+            let tagTargetSha = originSha;
+            if (originPkgVer !== buildVer) {
+              if (originSha !== originHeadSha) {
+                const msg = `Origin ${defaultBranch} (${originHeadSha.slice(0, 8)}) moved ahead of snapshot commit (${originSha.slice(0, 8)}); skipping automatic version bump (${originPkgVer} -> ${buildVer}). Please bump package.json manually.`;
+                console.log(`::warning::${msg}`);
+                appendSummary(`- **Origin Tag**: ${msg}`);
+              } else {
+                const treeEntries = [];
+                const pkgBlob = ghApi(`repos/${originRepo}/git/blobs`, {
+                  method: 'POST',
+                  body: { content: nextPkgRaw, encoding: 'utf-8' },
+                });
+                treeEntries.push({ path: 'package.json', mode: '100644', type: 'blob', sha: pkgBlob.sha });
+
+                const lockFile = ghApiOptional(`repos/${originRepo}/contents/package-lock.json?ref=${originHeadSha}`);
+                const lockRaw = readRepoFile(originRepo, lockFile);
+                if (lockRaw) {
+                  const { text: nextLockRaw } = updateJsonVersion(lockRaw, buildVer, true);
+                  const lockBlob = ghApi(`repos/${originRepo}/git/blobs`, {
+                    method: 'POST',
+                    body: { content: nextLockRaw, encoding: 'utf-8' },
+                  });
+                  treeEntries.push({ path: 'package-lock.json', mode: '100644', type: 'blob', sha: lockBlob.sha });
+                }
+
+                const baseCommit = ghApi(`repos/${originRepo}/git/commits/${originHeadSha}`);
+                const newTree = ghApi(`repos/${originRepo}/git/trees`, {
+                  method: 'POST',
+                  body: { base_tree: baseCommit.tree.sha, tree: treeEntries },
+                });
+                const bumpCommit = ghApi(`repos/${originRepo}/git/commits`, {
+                  method: 'POST',
+                  body: {
+                    message: `chore(release): bump version to v${buildVer}\n`,
+                    tree: newTree.sha,
+                    parents: [originHeadSha],
+                  },
+                });
+                ghApi(`repos/${originRepo}/git/refs/heads/${encodeURIComponent(defaultBranch)}`, {
+                  method: 'PATCH',
+                  body: { sha: bumpCommit.sha, force: false },
+                });
+                tagTargetSha = bumpCommit.sha;
+                const bumpMsg = `Bumped ${originRepo} (${defaultBranch}) package.json from ${originPkgVer} to ${buildVer} at ${bumpCommit.sha.slice(0, 8)}.`;
+                console.log(bumpMsg);
+                appendSummary(`- **Origin Version Bump**: ${bumpMsg}`);
+              }
+            }
+
+            const tagObj = ghApi(`repos/${originRepo}/git/tags`, {
+              method: 'POST',
+              body: {
+                tag: tagName,
+                message: `Larry Agent ${tagName}\n`,
+                object: tagTargetSha,
+                type: 'commit',
+              },
+            });
+            ghApi(`repos/${originRepo}/git/refs`, {
+              method: 'POST',
+              body: {
+                ref: `refs/tags/${tagName}`,
+                sha: tagObj.sha,
+              },
+            });
+            const doneMsg = `Created annotated tag ${tagName} at ${tagTargetSha.slice(0, 8)} in ${originRepo}.`;
+            console.log(doneMsg);
+            appendSummary(`- **Origin Tag**: ${doneMsg}`);
+          } catch (err) {
+            const { status, detail } = parseGhError(err);
+            let hint = '';
+            if (status === '403' || /Resource not accessible by personal access token/i.test(detail)) {
+              hint = ` Update secret ORIGIN_REPO_TOKEN in ${snapshotRepo} with a Fine-grained PAT scoped to ${originRepo} with "Contents: Read and write".`;
+            } else if (status === '401' || /Bad credentials/i.test(detail)) {
+              hint = ` Secret ORIGIN_REPO_TOKEN in ${snapshotRepo} is invalid or expired; regenerate a PAT with "Contents: Read and write" on ${originRepo}.`;
+            } else if (status === '404') {
+              hint = ` Verify repo variable ORIGIN_REPO (${originRepo}) exists and ORIGIN_REPO_TOKEN has access to it.`;
+            }
+            const msg = `Failed to tag ${tagName} in ${originRepo}${status ? ` (HTTP ${status})` : ''}: ${detail}.${hint}`;
+            console.log(`::error title=Origin repo tagging failed::${msg}`);
+            appendSummary(`- **Origin Tag**: Failed — ${msg}`);
+            process.exit(1);
+          }
           EOF
