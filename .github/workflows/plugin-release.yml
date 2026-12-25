@@ -1,0 +1,505 @@
+name: Plugin Release
+run-name: "Plugin ${{ inputs.plugin_slug }} (${{ inputs.plugin_repo }}@${{ inputs.plugin_ref }})"
+
+# Central build for every Larry Agent plugin. Triggered from larryagent.net/admin/ → Plugins → Build.
+# Required repository secrets:
+#   RELEASE_REPO_TOKEN   Fine-grained PAT, Contents: Read & Write on yujeeloo-hue/LarryAgent-Releases
+#   CMS_API_KEY          Agent API key from /admin/ with the plugins:write scope
+#   PLUGIN_SOURCE_TOKEN  Fine-grained PAT, Contents: Read on the (private) plugin repositories
+# Optional build-time secrets injected by individual plugins:
+#   LARRY_GMAIL_OAUTH_CLIENT_ID / LARRY_GMAIL_OAUTH_CLIENT_SECRET
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugin_repo:
+        description: "Plugin source repository (owner/repo)"
+        required: true
+        type: string
+      plugin_ref:
+        description: "Branch, tag, or commit to build"
+        required: false
+        default: "main"
+        type: string
+      plugin_slug:
+        description: "Expected plugin.json name (the plugin's slug on larryagent.net)"
+        required: true
+        type: string
+      publish:
+        description: "Publish on larryagent.net right after the build"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: plugin-release-${{ inputs.plugin_slug }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_REPO: yujeeloo-hue/LarryAgent-Releases
+  CMS_API_BASE: https://larryagent.net/api
+
+jobs:
+  build:
+    name: Build plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate inputs
+        env:
+          PLUGIN_REPO: ${{ inputs.plugin_repo }}
+          PLUGIN_REF: ${{ inputs.plugin_ref }}
+          PLUGIN_SLUG: ${{ inputs.plugin_slug }}
+        run: |
+          [[ "$PLUGIN_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "Invalid plugin_repo: $PLUGIN_REPO" >&2; exit 1; }
+          [[ "$PLUGIN_REF" =~ ^[A-Za-z0-9._/-]{1,128}$ ]] || { echo "Invalid plugin_ref: $PLUGIN_REF" >&2; exit 1; }
+          [[ "$PLUGIN_SLUG" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]] || { echo "Invalid plugin_slug: $PLUGIN_SLUG" >&2; exit 1; }
+
+      - name: Check out plugin source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.plugin_repo }}
+          ref: ${{ inputs.plugin_ref }}
+          token: ${{ secrets.PLUGIN_SOURCE_TOKEN || github.token }}
+          path: plugin
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Write universal packer
+        run: |
+          cat > "$RUNNER_TEMP/plugin-pack.mjs" <<'PACKER_EOF'
+          #!/usr/bin/env node
+          // Universal Larry Agent plugin packer (used by the central plugin-release workflow).
+          //
+          //   node plugin-pack.mjs <pluginDir> <outDir>
+          //
+          // Reads plugin.json (name + version), runs the repo's own `npm run pack` when it has one,
+          // otherwise runs its build script (if any) and zips the runtime files itself.
+          // Writes <outDir>/<name>-<version>.zip and prints a JSON summary on the last stdout line.
+
+          import { execFileSync, execSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+          import { extname, join, relative, resolve, sep } from 'node:path';
+          import { fileURLToPath } from 'node:url';
+          import { deflateRawSync, inflateRawSync } from 'node:zlib';
+
+          const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+          const VERSION_RE = /^\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$/;
+
+          // Root files that make up a plugin bundle; any other root file is only kept when it is code.
+          const ROOT_FILES = new Set(['plugin.json', 'la-plugin.json', 'mcp_config.json', 'hooks.json', 'package.json', 'LICENSE']);
+          const ROOT_CODE_RE = /\.(?:mjs|cjs|js)$/;
+          // Never shipped: VCS, deps, build output, tests, docs, local agent memory.
+          const EXCLUDED_DIRS = new Set([
+            '.git', '.github', '.jellybot', '.larry', '.data', '.plugin-data', '.vscode', '.idea',
+            'node_modules', 'dist', 'docs', 'demos', 'tests', 'test', 'scripts',
+          ]);
+          const EXCLUDED_FILES = new Set(['.DS_Store', 'Thumbs.db']);
+          const MAX_BYTES = 100 * 1024 * 1024; // matches the desktop installer limit
+          const MAX_LOGO_BYTES = 350 * 1024;
+          const LOGO_MIME = {
+            '.svg': 'image/svg+xml',
+            '.png': 'image/png',
+            '.webp': 'image/webp',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+          };
+          const FALLBACK_LOGOS = ['assets/logo.svg', 'assets/logo.png', 'assets/dock-icon-color.svg', 'logo.svg', 'logo.png'];
+
+          function extractPluginLogo(root, manifest, outDir, slug, version) {
+            const candidates = [
+              ...(typeof manifest.logo === 'string' && manifest.logo.trim() ? [manifest.logo.trim()] : []),
+              ...FALLBACK_LOGOS,
+            ];
+            const rootPrefix = root.endsWith(sep) ? root : root + sep;
+            for (const rel of candidates) {
+              const clean = rel.replace(/^[/\\]+/, '');
+              const full = resolve(root, clean);
+              if (!full.startsWith(rootPrefix)) continue;
+              const ext = extname(full).toLowerCase();
+              const contentType = LOGO_MIME[ext];
+              if (!contentType) continue;
+              const st = statSync(full, { throwIfNoEntry: false });
+              if (!st?.isFile() || st.size === 0 || st.size > MAX_LOGO_BYTES) continue;
+              const logoFile = `${slug}-${version}-logo${ext}`;
+              copyFileSync(full, join(resolve(outDir), logoFile));
+              return { logoFile, logoContentType: contentType };
+            }
+            return null;
+          }
+
+          function fail(message) {
+            throw new Error(`plugin-pack: ${message}`);
+          }
+
+          function readJson(file) {
+            try {
+              return JSON.parse(readFileSync(file, 'utf8'));
+            } catch (err) {
+              fail(`cannot read ${file}: ${err.message}`);
+            }
+          }
+
+          function run(cmd, args, cwd) {
+            console.error(`$ ${cmd} ${args.join(' ')}`);
+            // Child output goes to stderr so stdout carries only the final JSON summary.
+            const options = { cwd, stdio: ['ignore', 2, 2] };
+            // npm is a .cmd shim on Windows (local runs only); args here are fixed strings, never user input.
+            if (process.platform === 'win32') execSync([cmd, ...args].join(' '), options);
+            else execFileSync(cmd, args, options);
+          }
+
+          function collectFiles(root) {
+            const files = [];
+            const walk = dir => {
+              const entries = readdirSync(join(root, dir), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+              for (const entry of entries) {
+                const rel = dir ? `${dir}/${entry.name}` : entry.name;
+                if (EXCLUDED_FILES.has(entry.name) || entry.isSymbolicLink()) continue;
+                if (entry.isDirectory()) {
+                  if (!dir && (EXCLUDED_DIRS.has(entry.name) || entry.name.startsWith('.'))) continue;
+                  if (dir && entry.name === 'node_modules') continue;
+                  walk(rel);
+                } else if (entry.isFile()) {
+                  if (!dir && !ROOT_FILES.has(entry.name) && !ROOT_CODE_RE.test(entry.name)) continue;
+                  files.push(rel);
+                }
+              }
+            };
+            walk('');
+            return files;
+          }
+
+          const crcTable = new Uint32Array(256).map((_, n) => {
+            let c = n;
+            for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+            return c >>> 0;
+          });
+          function crc32(buf) {
+            let c = 0xffffffff;
+            for (let i = 0; i < buf.length; i += 1) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+            return (c ^ 0xffffffff) >>> 0;
+          }
+
+          // Minimal deterministic ZIP writer (fixed timestamp => identical input gives identical bytes).
+          export function buildZip(entries) {
+            const local = [];
+            const central = [];
+            let offset = 0;
+            for (const { name, data } of entries) {
+              const nameBuf = Buffer.from(name, 'utf8');
+              const deflated = deflateRawSync(data, { level: 9 });
+              const useDeflate = deflated.length < data.length;
+              const body = useDeflate ? deflated : data;
+              const crc = crc32(data);
+              const header = Buffer.alloc(30);
+              header.writeUInt32LE(0x04034b50, 0);
+              header.writeUInt16LE(20, 4);
+              header.writeUInt16LE(0x0800, 6);
+              header.writeUInt16LE(useDeflate ? 8 : 0, 8);
+              header.writeUInt16LE(0, 10);
+              header.writeUInt16LE(0x21, 12); // 1980-01-01
+              header.writeUInt32LE(crc, 14);
+              header.writeUInt32LE(body.length, 18);
+              header.writeUInt32LE(data.length, 22);
+              header.writeUInt16LE(nameBuf.length, 26);
+              local.push(header, nameBuf, body);
+              const dir = Buffer.alloc(46);
+              dir.writeUInt32LE(0x02014b50, 0);
+              dir.writeUInt16LE(0x0314, 4);
+              dir.writeUInt16LE(20, 6);
+              dir.writeUInt16LE(0x0800, 8);
+              dir.writeUInt16LE(useDeflate ? 8 : 0, 10);
+              dir.writeUInt16LE(0, 12);
+              dir.writeUInt16LE(0x21, 14);
+              dir.writeUInt32LE(crc, 16);
+              dir.writeUInt32LE(body.length, 20);
+              dir.writeUInt32LE(data.length, 24);
+              dir.writeUInt16LE(nameBuf.length, 28);
+              dir.writeUInt32LE((0o100644 << 16) >>> 0, 38);
+              dir.writeUInt32LE(offset, 42);
+              central.push(dir, nameBuf);
+              offset += header.length + nameBuf.length + body.length;
+            }
+            const centralBuf = Buffer.concat(central);
+            const end = Buffer.alloc(22);
+            end.writeUInt32LE(0x06054b50, 0);
+            end.writeUInt16LE(entries.length, 8);
+            end.writeUInt16LE(entries.length, 10);
+            end.writeUInt32LE(centralBuf.length, 12);
+            end.writeUInt32LE(offset, 16);
+            return Buffer.concat([...local, centralBuf, end]);
+          }
+
+          // Reads entry names (and optionally contents) from a ZIP's central directory.
+          export function readZipEntries(buf, { withData = false } = {}) {
+            let eocd = -1;
+            for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i -= 1) {
+              if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+            }
+            if (eocd < 0) throw new Error('not a ZIP archive');
+            const count = buf.readUInt16LE(eocd + 10);
+            let pos = buf.readUInt32LE(eocd + 16);
+            const entries = [];
+            for (let i = 0; i < count; i += 1) {
+              if (buf.readUInt32LE(pos) !== 0x02014b50) throw new Error('corrupt central directory');
+              const method = buf.readUInt16LE(pos + 10);
+              const compSize = buf.readUInt32LE(pos + 20);
+              const nameLen = buf.readUInt16LE(pos + 28);
+              const extraLen = buf.readUInt16LE(pos + 30);
+              const commentLen = buf.readUInt16LE(pos + 32);
+              const localOffset = buf.readUInt32LE(pos + 42);
+              const name = buf.toString('utf8', pos + 46, pos + 46 + nameLen);
+              const entry = { name };
+              if (withData) {
+                const lNameLen = buf.readUInt16LE(localOffset + 26);
+                const lExtraLen = buf.readUInt16LE(localOffset + 28);
+                const start = localOffset + 30 + lNameLen + lExtraLen;
+                const raw = buf.subarray(start, start + compSize);
+                entry.data = method === 8 ? inflateRawSync(raw) : Buffer.from(raw);
+              }
+              entries.push(entry);
+              pos += 46 + nameLen + extraLen + commentLen;
+            }
+            return entries;
+          }
+
+          // The desktop installer accepts plugin.json at the root or inside one top-level folder.
+          export function assertInstallableZip(buf, slug, version) {
+            const entries = readZipEntries(buf, { withData: true });
+            for (const { name } of entries) {
+              if (name.startsWith('/') || name.includes('\\') || name.split('/').includes('..')) {
+                throw new Error(`unsafe ZIP entry: ${name}`);
+              }
+            }
+            const manifest = entries.find(e => e.name === 'plugin.json' || /^[^/]+\/plugin\.json$/.test(e.name));
+            if (!manifest) throw new Error('ZIP has no plugin.json at its root or in a single top-level folder');
+            const parsed = JSON.parse(manifest.data.toString('utf8'));
+            if (parsed.name !== slug || parsed.version !== version) {
+              throw new Error(`ZIP plugin.json is ${parsed.name}@${parsed.version}, expected ${slug}@${version}`);
+            }
+            return entries.length;
+          }
+
+          export function packPlugin(pluginDir, outDir) {
+            const root = resolve(pluginDir);
+            const manifest = readJson(join(root, 'plugin.json'));
+            const slug = String(manifest.name ?? '');
+            const version = String(manifest.version ?? '');
+            if (!SLUG_RE.test(slug)) fail(`plugin.json "name" must match ${SLUG_RE} (got "${slug}")`);
+            if (!VERSION_RE.test(version)) fail(`plugin.json "version" must be semver like 1.2.3 (got "${version}")`);
+
+            const pkgPath = join(root, 'package.json');
+            const pkg = existsSync(pkgPath) ? readJson(pkgPath) : null;
+            const scripts = pkg?.scripts ?? {};
+            const hasDeps = Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies }).length > 0;
+            if (pkg && hasDeps) {
+              run('npm', existsSync(join(root, 'package-lock.json')) ? ['ci', '--no-audit', '--no-fund'] : ['install', '--no-audit', '--no-fund'], root);
+            }
+
+            const fileName = `${slug}-${version}.zip`;
+            mkdirSync(outDir, { recursive: true });
+            const outFile = join(resolve(outDir), fileName);
+            let mode;
+
+            if (scripts.pack) {
+              mode = 'npm run pack';
+              run('npm', ['run', 'pack'], root);
+              const produced = join(root, 'dist', fileName);
+              if (!existsSync(produced)) fail(`"npm run pack" did not produce dist/${fileName}`);
+              copyFileSync(produced, outFile);
+            } else {
+              const buildScript = ['build', 'build:ui'].find(name => scripts[name]);
+              if (buildScript) run('npm', ['run', buildScript], root);
+              mode = buildScript ? `npm run ${buildScript} + generic zip` : 'generic zip';
+              const files = collectFiles(root);
+              writeFileSync(outFile, buildZip(files.map(rel => ({ name: `${slug}/${rel}`, data: readFileSync(join(root, rel)) }))));
+            }
+
+            const zip = readFileSync(outFile);
+            if (zip.length > MAX_BYTES) fail(`${fileName} is larger than 100 MiB`);
+            let entryCount;
+            try {
+              entryCount = assertInstallableZip(zip, slug, version);
+            } catch (err) {
+              fail(`${fileName}: ${err.message}`);
+            }
+
+            const author = typeof manifest.author === 'string' ? manifest.author : manifest.author?.name;
+            const logo = extractPluginLogo(root, manifest, outDir, slug, version);
+            return {
+              slug,
+              version,
+              name: String(manifest.displayName || slug).slice(0, 80),
+              summary: String(manifest.description || '').slice(0, 200),
+              author: String(author || '').slice(0, 64),
+              file: fileName,
+              path: relative(process.cwd(), outFile),
+              sizeBytes: zip.length,
+              sha256: createHash('sha256').update(zip).digest('hex'),
+              entries: entryCount,
+              mode,
+              ...(logo ?? {}),
+            };
+          }
+
+          const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+          if (isMain) {
+            try {
+              const [pluginDir, outDir] = process.argv.slice(2);
+              if (!pluginDir || !outDir) fail('usage: node plugin-pack.mjs <pluginDir> <outDir>');
+              if (!statSync(pluginDir, { throwIfNoEntry: false })?.isDirectory()) fail(`not a directory: ${pluginDir}`);
+              const result = packPlugin(pluginDir, outDir);
+              console.error(`Packed ${result.file} (${result.entries} files, ${(result.sizeBytes / 1024).toFixed(1)} KiB, ${result.mode})`);
+              console.log(JSON.stringify(result));
+            } catch (err) {
+              console.error(err.message);
+              process.exit(1);
+            }
+          }
+          PACKER_EOF
+
+      - name: Pack plugin
+        env:
+          EXPECTED_SLUG: ${{ inputs.plugin_slug }}
+          LARRY_GMAIL_OAUTH_CLIENT_ID: ${{ secrets.LARRY_GMAIL_OAUTH_CLIENT_ID }}
+          LARRY_GMAIL_OAUTH_CLIENT_SECRET: ${{ secrets.LARRY_GMAIL_OAUTH_CLIENT_SECRET }}
+        run: |
+          node "$RUNNER_TEMP/plugin-pack.mjs" plugin out > pack.json
+          COMMIT=$(git -C plugin rev-parse HEAD)
+          COMMIT="$COMMIT" node -e '
+            const fs = require("fs");
+            const meta = JSON.parse(fs.readFileSync("pack.json", "utf8").trim().split("\n").pop());
+            if (meta.slug !== process.env.EXPECTED_SLUG) {
+              console.error(`plugin.json name "${meta.slug}" does not match plugin_slug "${process.env.EXPECTED_SLUG}".`);
+              process.exit(1);
+            }
+            meta.commit = process.env.COMMIT;
+            fs.writeFileSync("out/meta.json", JSON.stringify(meta, null, 2) + "\n");
+            console.log(`Packed ${meta.file} (${meta.sizeBytes} bytes, sha256 ${meta.sha256})`);
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-dist
+          path: out/
+          retention-days: 7
+
+  publish:
+    name: Release & publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-dist
+          path: out
+
+      - name: Upload to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Missing RELEASE_REPO_TOKEN secret." >&2
+            exit 1
+          fi
+          SLUG=$(node -p 'require("./out/meta.json").slug')
+          VERSION=$(node -p 'require("./out/meta.json").version')
+          FILE=$(node -p 'require("./out/meta.json").file')
+          SHA=$(node -p 'require("./out/meta.json").sha256')
+          NAME=$(node -p 'require("./out/meta.json").name')
+          COMMIT=$(node -p 'require("./out/meta.json").commit')
+          echo "${SHA}  out/${FILE}" | sha256sum -c -
+          TAG="plugin-${SLUG}-v${VERSION}"
+
+          if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+            EXISTING=$(gh release download "$TAG" --repo "$RELEASE_REPO" -p "${FILE}.sha256" -O - 2>/dev/null | awk '{print $1}' || true)
+            if [ "$EXISTING" = "$SHA" ]; then
+              echo "Release $TAG already holds this exact build; continuing."
+              exit 0
+            fi
+            echo "Release $TAG already exists with different content. Bump \"version\" in plugin.json and build again." >&2
+            exit 1
+          fi
+
+          (cd out && echo "${SHA}  ${FILE}" > "${FILE}.sha256")
+          gh release create "$TAG" --repo "$RELEASE_REPO" \
+            --title "${NAME} v${VERSION}" \
+            --notes "Plugin ${SLUG} v${VERSION}, built from commit ${COMMIT}." \
+            "out/${FILE}" "out/${FILE}.sha256"
+
+      - name: Publish on larryagent.net
+        env:
+          CMS_API_KEY: ${{ secrets.CMS_API_KEY }}
+          PUBLISH: ${{ inputs.publish }}
+          PLUGIN_REPO: ${{ inputs.plugin_repo }}
+          PLUGIN_REF: ${{ inputs.plugin_ref }}
+        run: |
+          if [ -z "$CMS_API_KEY" ]; then
+            echo "Missing CMS_API_KEY secret (needs the plugins:write scope)." >&2
+            exit 1
+          fi
+          node <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          (async () => {
+            const meta = JSON.parse(fs.readFileSync('out/meta.json', 'utf8'));
+            const tag = `plugin-${meta.slug}-v${meta.version}`;
+            const url = `https://github.com/${process.env.RELEASE_REPO}/releases/download/${tag}/${meta.file}`;
+            let iconData;
+            if (meta.logoFile && meta.logoContentType) {
+              const logoPath = path.join('out', meta.logoFile);
+              if (fs.existsSync(logoPath)) {
+                iconData = {
+                  contentType: meta.logoContentType,
+                  base64: fs.readFileSync(logoPath).toString('base64'),
+                };
+              }
+            }
+            const body = {
+              version: meta.version,
+              url,
+              sizeBytes: meta.sizeBytes,
+              sha256: meta.sha256,
+              repo: process.env.PLUGIN_REPO,
+              ref: process.env.PLUGIN_REF,
+              commit: meta.commit,
+              name: meta.name,
+              summary: meta.summary,
+              author: meta.author,
+              ...(iconData ? { iconData } : {}),
+              publish: process.env.PUBLISH === 'true',
+            };
+            const res = await fetch(`${process.env.CMS_API_BASE}/v1/plugins/${encodeURIComponent(meta.slug)}/release`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${process.env.CMS_API_KEY}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              console.error('larryagent.net publish failed:', res.status, JSON.stringify(data));
+              process.exit(1);
+            }
+            console.log(`Published ${meta.slug} v${meta.version} (${data.status}).`);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+              `## ${meta.name} v${meta.version}`,
+              '',
+              `- Status on larryagent.net: **${data.status}**`,
+              `- Package: [${meta.file}](${url}) (${meta.sizeBytes} bytes)`,
+              `- SHA-256: \`${meta.sha256}\``,
+              `- Source: ${process.env.PLUGIN_REPO}@${meta.commit}`,
+              '',
+            ].join('\n'));
+          })().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
